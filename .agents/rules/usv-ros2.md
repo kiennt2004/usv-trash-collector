@@ -40,5 +40,6 @@ Các quy tắc bất biến dưới đây áp dụng cho toàn bộ workspace `~
 - **Tên biến & tham số luôn kèm đơn vị:** Bắt buộc giữ hậu tố `_m`, `_rad`, `_deg`, `_sec`, `_hz`, `_mps` (ví dụ `lookahead_fwd_m`, `pan_angle_rad`, `cmd_timeout_sec`) để tránh nhầm đơn vị.
 - **Không hardcode tham số tinh chỉnh ngoài hồ:** Mọi hệ số (`kp`, `kd`, `vx_max`, `r_min`, `yaw_declination`) phải khai báo qua ROS parameter hoặc file `.yaml`.
 - **Chỉ sửa trong `src/` & quy ước Git:** Không sửa file trong `build/` hay `install/`. Ghi `ros2 bag` bằng `scripts/record_usv_bag.sh` khi chạy thử, và commit sau mỗi mốc xanh test theo tiền tố `feat:`, `fix:`, `tune:`, `docs:`.
+- **Cấu trúc tối giản, thủ công, dễ bóc tách:** Luôn viết code tường minh, dễ đọc, dễ sửa từng phần (giống cách kỹ sư viết thủ công); không gộp nhiều logic không liên quan vào một hàm/file một cách mất kiểm soát — chỉ gom lại khi thật sự hợp lý.
 
 

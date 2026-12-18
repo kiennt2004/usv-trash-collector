@@ -125,6 +125,7 @@ class CoverageGrid:
         self.cells: List[List[int]] = [
             [CELL_UNVISITED] * self.width for _ in range(self.height)
         ]
+        self._costmap_blocked_cells: Set[Cell] = set()
 
     def in_bounds(self, ix: int, iy: int) -> bool:
         return 0 <= ix < self.width and 0 <= iy < self.height
@@ -206,21 +207,46 @@ class CoverageGrid:
         origin_xy: Point2D,
         resolution: float,
         lethal_threshold: int = 200,
+        unlock_cleared: bool = True,
     ) -> List[Cell]:
-        """Đồng bộ các ô bờ/vật cản từ Nav2 OccupancyGrid/Costmap sang CoverageGrid."""
+        """
+        Đồng bộ 2 chiều ô bờ/vật cản từ Nav2 OccupancyGrid/Costmap sang CoverageGrid.
+
+        - Ô có cost >= lethal_threshold -> khóa thành `CELL_BLOCKED`.
+        - Nếu `unlock_cleared=True`: ô từng bị khóa bởi costmap nhưng nay mọi ô con
+          trong costmap đều `< lethal_threshold` sẽ được mở khóa về `CELL_UNVISITED`.
+        """
         if resolution <= 0.0:
             raise ValueError("resolution must be positive")
         ox, oy = float(origin_xy[0]), float(origin_xy[1])
-        newly_blocked: List[Cell] = []
+        observed_cells: Set[Cell] = set()
+        lethal_cells: Set[Cell] = set()
+
         for row_i, row in enumerate(costmap_2d):
             wy = oy + (row_i + 0.5) * resolution
             for col_i, cost in enumerate(row):
+                wx = ox + (col_i + 0.5) * resolution
+                cell = self.world_to_grid(wx, wy)
+                if cell is None:
+                    continue
+                observed_cells.add(cell)
                 if int(cost) >= lethal_threshold:
-                    wx = ox + (col_i + 0.5) * resolution
-                    cell = self.world_to_grid(wx, wy)
-                    if cell is not None and self.cells[cell[1]][cell[0]] != CELL_BLOCKED:
-                        self.cells[cell[1]][cell[0]] = CELL_BLOCKED
-                        newly_blocked.append(cell)
+                    lethal_cells.add(cell)
+
+        newly_blocked: List[Cell] = []
+        for cell in lethal_cells:
+            if self.cells[cell[1]][cell[0]] != CELL_BLOCKED:
+                self.cells[cell[1]][cell[0]] = CELL_BLOCKED
+                self._costmap_blocked_cells.add(cell)
+                newly_blocked.append(cell)
+
+        if unlock_cleared:
+            cleared_cells = (observed_cells & self._costmap_blocked_cells) - lethal_cells
+            for cell in cleared_cells:
+                if self.cells[cell[1]][cell[0]] == CELL_BLOCKED:
+                    self.cells[cell[1]][cell[0]] = CELL_UNVISITED
+                self._costmap_blocked_cells.discard(cell)
+
         return newly_blocked
 
     def mark_covered(self, ix: int, iy: int) -> None:
@@ -1013,38 +1039,41 @@ class CStarCoveragePlanner:
             target_cell=None,
         )
 
-    def next_leg(self, max_leg_cells: int = 12) -> CStarStepResult:
+    def next_leg(self, max_leg_cells: int = 12, auto_advance: bool = True) -> CStarStepResult:
         """
         Gộp các bước Boustrophedon liên tiếp CÙNG HƯỚNG thành một chặng thẳng (leg).
 
-        Dùng khi gửi mục tiêu xuống Nav2: thay vì gửi từng ô 0.6 m, chỉ gửi điểm cuối chặng
-        (điểm rẽ). Quỹ đạo phủ tạo ra giống hệt khi gọi `next_step()` lặp lại, vì mỗi ô kéo dài
-        đều kiểm tra lại đúng 2 điều kiện của `next_step()`: không có lỗ rỗng cần vá và hướng
-        ưu tiên đầu tiên còn ô UNVISITED vẫn trùng hướng của chặng.
-        Các bước HOLE_TSP / DEAD_END_RETREAT / COMPLETE / PAUSED được trả về nguyên vẹn.
+        - `auto_advance=False` (khuyên dùng với Nav2): chỉ sinh waypoint mục tiêu,
+          KHÔNG tô sẵn các ô phía trước thành `CELL_COVERED` trước khi tàu đi tới.
         """
-        first = self.next_step(auto_advance=True)
+        first = self.next_step(auto_advance=auto_advance)
         if first.action != ACTION_BOUSTROPHEDON or len(first.path_cells) < 2:
             return first
 
         path = list(first.path_cells)
         d = (path[1][0] - path[0][0], path[1][1] - path[0][1])
         limit = max(1, int(max_leg_cells))
+        visited_in_leg: Set[Cell] = set(path)
 
-        while len(path) - 1 < limit and self.current_cell is not None:
-            cur = self.current_cell
-            if self._detect_isolated_hole_near(cur) is not None:
+        while len(path) - 1 < limit:
+            cur = self.current_cell if auto_advance else path[-1]
+            if cur is None:
+                break
+            if auto_advance and self._detect_isolated_hole_near(cur) is not None:
                 break
             chosen: Optional[Tuple[int, int]] = None
             for dx, dy in self.priority_dirs:
-                if self.grid.is_unvisited((cur[0] + dx, cur[1] + dy)):
+                cand = (cur[0] + dx, cur[1] + dy)
+                if cand not in visited_in_leg and self.grid.is_unvisited(cand):
                     chosen = (dx, dy)
                     break
             if chosen != d:
                 break
             nxt = (cur[0] + d[0], cur[1] + d[1])
-            self._apply_path_traversal([cur, nxt])
+            if auto_advance:
+                self._apply_path_traversal([cur, nxt])
             path.append(nxt)
+            visited_in_leg.add(nxt)
 
         return CStarStepResult(
             action=ACTION_BOUSTROPHEDON,

@@ -293,3 +293,29 @@ def test_pure_python_no_numpy_imports() -> None:
                 imported.add(node.module.split(".")[0])
         assert "numpy" not in imported, f"{fname} không được import numpy"
         assert "rclpy" not in imported, f"{fname} không được import rclpy"
+
+
+def test_next_leg_auto_advance_false_and_two_way_sync_costmap() -> None:
+    """Kiểm chứng Phase 2.1: không tô sẵn 10 ô và mở khóa 2 chiều ô vật cản hết hạn."""
+    grid = CoverageGrid(
+        CoverageGridConfig(x_min=0.0, x_max=10.0, y_min=0.0, y_max=4.0, cell_size_m=1.0)
+    )
+    planner = CStarCoveragePlanner(
+        grid, CStarConfig(sweep_axis="x", sensor_radius_m=2.0, simplify_waypoints=False)
+    )
+    planner.initialize((0.5, 0.5))
+    before_covered = grid.count_states()["covered"]
+    leg = planner.next_leg(max_leg_cells=10, auto_advance=False)
+    after_covered = grid.count_states()["covered"]
+    assert len(leg.path_cells) > 2
+    assert after_covered == before_covered  # Không tô sẵn các ô phía trước
+
+    # Bơm vật cản tạm vào (3, 1) -> CELL_BLOCKED, rồi xóa khỏi costmap -> CELL_UNVISITED
+    costmap = [[0] * 10 for _ in range(4)]
+    costmap[1][3] = 254
+    planner.sync_costmap(costmap, origin_xy=(0.0, 0.0), resolution=1.0, lethal_threshold=200)
+    assert grid.is_blocked((3, 1)) is True
+
+    costmap[1][3] = 0
+    planner.sync_costmap(costmap, origin_xy=(0.0, 0.0), resolution=1.0, lethal_threshold=200)
+    assert grid.is_unvisited((3, 1)) is True

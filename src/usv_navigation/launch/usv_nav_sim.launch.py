@@ -149,6 +149,7 @@ def generate_launch_description() -> LaunchDescription:
             output='screen',
             parameters=[{
                 'use_sim_time': use_sim_time,
+                'external_mount_driver': False,
                 'force_dry_run': True,
                 'enable_standalone_sweep': False,
             }],

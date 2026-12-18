@@ -43,7 +43,7 @@ class SimCameraPerceptionNode(Node):
         self.declare_parameter("trash_max_range_m", 1.8)
         self.declare_parameter("camera_hfov_deg", 66.0)
         self.declare_parameter("costmap_half_fov_rad", math.radians(105.0))
-        self.declare_parameter("voxel_decay_sec", 15.0)
+        self.declare_parameter("voxel_decay_sec", 25.0)
         self.declare_parameter("grid_cell_m", 0.10)
         self.declare_parameter("camera_x_mount_m", 0.14)
         self.declare_parameter("camera_z_mount_m", 0.143)

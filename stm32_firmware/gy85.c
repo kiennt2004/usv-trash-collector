@@ -90,7 +90,8 @@ HAL_StatusTypeDef GY85_Init(I2C_HandleTypeDef *hi2c, GY85_Handle_t *imu) {
     imu->mag_scale[0]    = 1.0f;
     imu->mag_scale[1]    = 1.0f;
     imu->mag_scale[2]    = 1.0f;
-    imu->mag_declination = -0.025f;
+    /* Xuat thuan Magnetic Heading (rad); do lech tu truong chi bu 1 lan trong ekf_usv_stm32.yaml */
+    imu->mag_declination = 0.0f;
 
     imu->adxl_addr = probe_adxl345(hi2c);
     if (imu->adxl_addr != 0U) {

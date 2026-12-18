@@ -34,7 +34,6 @@ setup(
         'console_scripts': [
             'sim_camera_perception = usv_navigation.sim_camera_perception_node:main',
             'mission_manager = usv_navigation.mission_manager_node:main',
-            'pixhawk_mavlink_bridge = usv_navigation.pixhawk_mavlink_bridge_node:main',
             'stm32_mavlink_bridge = usv_navigation.stm32_mavlink_bridge_node:main',
             'camera_pan_bridge = usv_navigation.camera_pan_bridge_node:main',
             'guidance_node = usv_navigation.guidance_node:main',

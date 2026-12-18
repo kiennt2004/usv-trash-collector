@@ -84,3 +84,33 @@ def test_ekf_yaml_and_zero_numpy_in_stm32_bridge() -> None:
         elif isinstance(node, ast.ImportFrom) and node.module:
             imports.add(node.module.split(".")[0])
     assert "numpy" not in imports
+
+
+def test_rev_c4_b0283_defaults_arm_and_person_alert_latching() -> None:
+    core = Stm32BridgeCore()
+    assert math.isclose(core.config.vx_max, 1.50)
+    assert math.isclose(core.config.max_pan_deg, 85.0)
+    assert math.isclose(core.config.servo_full_scale_deg, 90.0)
+    assert math.isclose(core.config.servo_slew_deg_per_s, 90.0)
+    assert core.armed_req is False
+
+    # 1. ARM runtime & kiểm tra thang tốc độ 1.50 m/s + kẹp cổ xoay ±85° -> ±944
+    assert core.set_arm(True) is True
+    core.update_cmd_vel(0.75, 0.0, now_sec=10.0)
+    core.update_pan_cmd_deg(120.0)
+    pkt = core.build_manual_control(now_sec=10.05)
+    assert pkt.buttons == 1
+    assert pkt.x == 500
+    assert pkt.y == 944
+
+    # 2. person_alert kích hoạt -> ngắt ARM tức thì và chốt khóa (latch)
+    core.set_person_alert(True)
+    pkt_alert = core.build_manual_control(now_sec=10.10)
+    assert pkt_alert.buttons == 0 and pkt_alert.x == 0 and pkt_alert.r == 0
+    assert core.set_arm(True) is False  # Đang person_alert không thể arm lại
+
+    # 3. Nhả person_alert -> vẫn giữ DISARMED cho tới khi gọi set_arm(True) tường minh
+    core.set_person_alert(False)
+    pkt_after = core.build_manual_control(now_sec=10.15)
+    assert pkt_after.buttons == 0
+    assert core.set_arm(True) is True

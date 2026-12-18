@@ -12,26 +12,17 @@ from typing import List
 from usv_navigation.camera_pan_bridge_node import (
     CLASS_OBSTACLE,
     CLASS_TRASH,
-    INST_PING,
-    INST_READ,
-    INST_WRITE,
     PAN_MODE_EXTERNAL,
     PAN_MODE_IBVS,
     PAN_MODE_SWEEP,
     STATE_SCAN_360,
     STATUS_FAULT,
     STATUS_RUNNING,
-    ST3215_CENTER_TICK,
-    ST3215Driver,
-    ST3215DriverConfig,
-    ST3215Protocol,
-    STS_ACC,
-    STS_GOAL_POSITION_L,
-    STS_PRESENT_POSITION_L,
     PanControllerConfig,
     PanControllerCore,
     PerceptionBridgeConfig,
     PerceptionBridgeCore,
+    SimPanServo,
     pack_pointcloud2_bytes,
 )
 
@@ -98,207 +89,6 @@ def _make_header(stamp_sec: float, frame_id: str = "camera_link") -> FakeHeader:
     return FakeHeader(stamp=FakeStamp(sec=sec, nanosec=nanosec), frame_id=frame_id)
 
 
-class FakeHalfDuplexST3215Bus:
-    """Mô phỏng bus UART bán song công 1 dây của Feetech ST3215 (kèm dội âm TX echo)."""
-
-    def __init__(self, servo_id: int = 1, initial_ticks: int = ST3215_CENTER_TICK) -> None:
-        self.servo_id = servo_id
-        self.present_ticks = initial_ticks
-        self.goal_ticks = initial_ticks
-        self.present_speed_ticks = 0
-        self.acc = 50
-        self._rx_buf = bytearray()
-        self.closed = False
-
-    def reset_input_buffer(self) -> None:
-        self._rx_buf.clear()
-
-    def write(self, data: bytes) -> int:
-        # Bus bán song công 1 dây dội lại đúng chuỗi TX trước khi servo trả lời
-        self._rx_buf.extend(data)
-        pkt = ST3215Protocol.decode_packet(data, expected_id=self.servo_id)
-        if pkt is None:
-            return len(data)
-
-        if pkt.inst_or_err == INST_PING:
-            reply = ST3215Protocol.encode_packet(self.servo_id, 0x00, ())
-            self._rx_buf.extend(reply)
-        elif pkt.inst_or_err == INST_WRITE and len(pkt.params) >= 2:
-            reg = pkt.params[0]
-            payload = pkt.params[1:]
-            if reg == STS_ACC and len(payload) >= 7:
-                self.acc = payload[0]
-                self.goal_ticks = payload[1] | (payload[2] << 8)
-            elif reg == STS_GOAL_POSITION_L and len(payload) >= 2:
-                self.goal_ticks = payload[0] | (payload[1] << 8)
-            # Tiến servo giả lập về phía goal_ticks (tối đa 80 xung mỗi nhịp)
-            diff = self.goal_ticks - self.present_ticks
-            step = max(-80, min(80, diff))
-            self.present_ticks += step
-            self.present_speed_ticks = step * 50
-            reply = ST3215Protocol.encode_packet(self.servo_id, 0x00, ())
-            self._rx_buf.extend(reply)
-        elif pkt.inst_or_err == INST_READ and len(pkt.params) == 2:
-            reg, rlen = pkt.params[0], pkt.params[1]
-            if reg == STS_PRESENT_POSITION_L:
-                pos_l = self.present_ticks & 0xFF
-                pos_h = (self.present_ticks >> 8) & 0xFF
-                spd_abs = abs(self.present_speed_ticks) & 0x7FFF
-                if self.present_speed_ticks < 0:
-                    spd_abs |= 0x8000
-                spd_l = spd_abs & 0xFF
-                spd_h = (spd_abs >> 8) & 0xFF
-                data_bytes = [pos_l, pos_h, spd_l, spd_h][:rlen]
-                reply = ST3215Protocol.encode_packet(self.servo_id, 0x00, data_bytes)
-                self._rx_buf.extend(reply)
-        return len(data)
-
-    def read(self, size: int = 1) -> bytes:
-        out = bytes(self._rx_buf[:size])
-        del self._rx_buf[:size]
-        return out
-
-    def close(self) -> None:
-        self.closed = True
-
-
-# ============================================================================
-# 1. KIỂM THỬ GIAO THỨC FEETECH ST3215 & TRÌNH ĐIỀU KHIỂN SERVO
-# ============================================================================
-
-
-def test_st3215_packet_checksum_encode_decode() -> None:
-    # 1. PING ID=1: 0xFF 0xFF 0x01 0x02 0x01 ~(1+2+1)=0xFB
-    ping_pkt = ST3215Protocol.encode_ping(servo_id=1)
-    assert ping_pkt == bytes([0xFF, 0xFF, 0x01, 0x02, INST_PING, 0xFB])
-    decoded_ping = ST3215Protocol.decode_packet(ping_pkt, expected_id=1)
-    assert decoded_ping is not None
-    assert decoded_ping.servo_id == 1
-    assert decoded_ping.length == 2
-    assert decoded_ping.inst_or_err == INST_PING
-    assert decoded_ping.params == b""
-
-    # 2. READ STS_PRESENT_POSITION_L (56 = 0x38), 2 byte:
-    read_pkt = ST3215Protocol.encode_read(servo_id=1, reg_addr=STS_PRESENT_POSITION_L, read_len=2)
-    expected_csum = (~(1 + 4 + INST_READ + 56 + 2)) & 0xFF
-    assert read_pkt == bytes([0xFF, 0xFF, 0x01, 0x04, INST_READ, 56, 2, expected_csum])
-
-    # 3. WRITE STS_GOAL_POSITION_L = 42 trực tiếp (acc=None) và gộp STS_ACC = 41 (acc=50)
-    write_42 = ST3215Protocol.encode_goal_position(
-        servo_id=1, position_ticks=2048, speed_ticks=2400, acc=None
-    )
-    dec_42 = ST3215Protocol.decode_packet(write_42, expected_id=1)
-    assert dec_42 is not None
-    assert dec_42.inst_or_err == INST_WRITE
-    assert dec_42.params[0] == STS_GOAL_POSITION_L
-    assert (dec_42.params[1] | (dec_42.params[2] << 8)) == 2048
-    assert (dec_42.params[5] | (dec_42.params[6] << 8)) == 2400
-
-    write_ex = ST3215Protocol.encode_goal_position(
-        servo_id=1, position_ticks=3072, speed_ticks=1800, acc=60
-    )
-    dec_ex = ST3215Protocol.decode_packet(write_ex, expected_id=1)
-    assert dec_ex is not None
-    assert dec_ex.params[0] == STS_ACC
-    assert dec_ex.params[1] == 60
-    assert (dec_ex.params[2] | (dec_ex.params[3] << 8)) == 3072
-    assert (dec_ex.params[6] | (dec_ex.params[7] << 8)) == 1800
-
-    # 4. Sai lệch 1 bit checksum phải bị loại bỏ hoàn toàn
-    corrupted = bytearray(write_42)
-    corrupted[-1] ^= 0x01
-    assert ST3215Protocol.decode_packet(bytes(corrupted)) is None
-
-
-def test_st3215_flu_angle_tick_mapping_and_inversion() -> None:
-    # Tâm 0.0 rad <-> 2048 ticks
-    assert ST3215Protocol.angle_rad_to_ticks(0.0) == 2048
-    assert math.isclose(ST3215Protocol.ticks_to_angle_rad(2048), 0.0, abs_tol=1.0e-9)
-
-    # Chuẩn REP-103 FLU: +pan quay TRÁI -> > 2048, -pan quay PHẢI -> < 2048 (mặc định ±135°)
-    ticks_left_90 = ST3215Protocol.angle_rad_to_ticks(math.pi / 2.0)
-    ticks_right_90 = ST3215Protocol.angle_rad_to_ticks(-math.pi / 2.0)
-    assert ticks_left_90 == 3072
-    assert ticks_right_90 == 1024
-    assert math.isclose(
-        ST3215Protocol.ticks_to_angle_rad(ticks_left_90), math.pi / 2.0, abs_tol=1.0e-3
-    )
-    assert math.isclose(
-        ST3215Protocol.ticks_to_angle_rad(ticks_right_90), -math.pi / 2.0, abs_tol=1.0e-3
-    )
-
-    # Kẹp biên mặc định ±135° (3584 / 512) ngay cả khi truyền góc vượt ngưỡng ±180°
-    assert ST3215Protocol.angle_rad_to_ticks(math.pi, max_pan_rad=math.radians(135.0)) == 3584
-    assert ST3215Protocol.angle_rad_to_ticks(-math.pi, max_pan_rad=math.radians(135.0)) == 512
-
-    # Hỗ trợ mở rộng cấu hình ±150°
-    max_150 = math.radians(150.0)
-    ticks_150 = ST3215Protocol.angle_rad_to_ticks(math.radians(165.0), max_pan_rad=max_150)
-    assert ticks_150 == 3755
-    assert math.isclose(
-        ST3215Protocol.ticks_to_angle_rad(ticks_150), max_150, abs_tol=2.0e-3
-    )
-
-    # Tham số invert_servo_dir=True đảo chiều lắp đặt nhưng vẫn bảo toàn quy ước góc FLU
-    inv_left_90 = ST3215Protocol.angle_rad_to_ticks(
-        math.pi / 2.0, invert_servo_dir=True
-    )
-    assert inv_left_90 == 1024
-    assert math.isclose(
-        ST3215Protocol.ticks_to_angle_rad(inv_left_90, invert_servo_dir=True),
-        math.pi / 2.0,
-        abs_tol=1.0e-3,
-    )
-
-
-def test_st3215_driver_dry_run_slew_and_half_duplex_hardware_bus() -> None:
-    # A. Khi cổng /dev/ttyUSB_nonexistent không tồn tại -> tự động vào dry_run không crash
-    cfg = ST3215DriverConfig(
-        port="/dev/ttyUSB_nonexistent_wsl2",
-        max_pan_rad=math.radians(135.0),
-        max_pan_speed_rad_s=2.4,
-        moving_omega_thresh_rad_s=0.15,
-    )
-    drv = ST3215Driver(config=cfg)
-    assert drv.dry_run is True
-    assert drv.ping() is True
-
-    # Ban đầu đứng yên tại 0.0 rad -> is_pan_moving == False
-    s0 = drv.step(0.02)
-    assert s0.is_pan_moving is False
-    assert math.isclose(s0.pan_angle_rad, 0.0, abs_tol=1.0e-9)
-
-    # Đặt mục tiêu quay sang trái +0.48 rad: tốc độ 2.4 rad/s, dt=0.02s -> mỗi bước đi 0.048 rad (10 bước)
-    drv.set_goal_angle_rad(0.48)
-    s1 = drv.step(0.02)
-    assert s1.is_pan_moving is True
-    assert math.isclose(s1.omega_pan_rad_s, 2.4, abs_tol=1.0e-6)
-    assert math.isclose(s1.pan_angle_rad, 0.048, abs_tol=1.0e-6)
-
-    for _ in range(9):
-        s_mid = drv.step(0.02)
-    assert math.isclose(s_mid.pan_angle_rad, 0.48, abs_tol=1.0e-6)
-
-    # Bước tiếp theo đã tới đích -> omega = 0.0 <= 0.15 -> is_pan_moving = False
-    s_settled = drv.step(0.02)
-    assert s_settled.is_pan_moving is False
-    assert math.isclose(s_settled.omega_pan_rad_s, 0.0, abs_tol=1.0e-9)
-
-    # B. Kiểm tra giao tiếp khung gói tin thật qua FakeHalfDuplexST3215Bus (có TX echo)
-    fake_bus = FakeHalfDuplexST3215Bus(servo_id=1)
-    hw_drv = ST3215Driver(config=cfg, serial_handle=fake_bus)
-    assert hw_drv.dry_run is False
-    assert hw_drv.ping() is True
-
-    hw_drv.set_goal_angle_rad(0.60)
-    hw_state = hw_drv.step(0.02)
-    assert hw_state.pan_angle_rad > 0.0
-    assert hw_state.is_pan_moving is True
-    hw_drv.close()
-    assert fake_bus.closed is True
-
-
-# ============================================================================
 # 2. KIỂM THỬ BỘ ĐIỀU KHIỂN CỔ XOAY 3 CHẾ ĐỘ & IBVS VISUAL SERVOING
 # ============================================================================
 
@@ -346,7 +136,7 @@ def test_ibvs_ema_deadband_and_left_turn_polarity() -> None:
     assert math.isclose(p_imu, 0.0, abs_tol=1.0e-6)
 
     ctrl.reset_ibvs()
-    servo = ST3215Driver(ST3215DriverConfig(force_dry_run=True))
+    servo = SimPanServo(max_pan_rad=math.radians(85.0))
     true_trash_bearing = 0.38  # +21.8° bên trái mũi tàu
     half_hfov = math.radians(33.0)
     t = 10.0
@@ -652,3 +442,35 @@ def test_zero_numpy_dependency_in_camera_pan_bridge() -> None:
         elif isinstance(node, ast.ImportFrom) and node.module:
             imported_modules.add(node.module.split(".")[0])
     assert "numpy" not in imported_modules
+
+
+def test_patrol_ping_pong_60_and_vs_lock_zero() -> None:
+    """Kiểm chứng Phase 2.2: chạy luồng ping-pong ±60° không nhảy cóc & khóa 0° khi vớt rác."""
+    ctrl = PanControllerCore(
+        PanControllerConfig(
+            max_pan_rad=math.radians(85.0),
+            sweep_max_rad=math.radians(60.0),
+            sweep_step_rad=math.radians(30.0),
+            sweep_dwell_sec=0.20,
+            enable_ibvs=False,
+        )
+    )
+    angles_deg = []
+    t = 0.0
+    cur_pan = 0.0
+    for _ in range(20):
+        target, _mode = ctrl.step(now_sec=t, current_pan_rad=cur_pan, is_pan_moving=False)
+        deg = round(math.degrees(target), 2)
+        if not angles_deg or abs(deg - angles_deg[-1]) > 1.0e-3:
+            angles_deg.append(deg)
+        cur_pan = target
+        t += 0.25
+
+    assert all(-60.01 <= d <= 60.01 for d in angles_deg)
+    for i in range(1, len(angles_deg)):
+        assert abs(angles_deg[i] - angles_deg[i - 1]) <= 30.01
+
+    for vs_state in ("CAPTURE_VS", "BLIND_SCOOP"):
+        ctrl.update_mission_state(vs_state)
+        target, _ = ctrl.step(now_sec=t + 0.1, current_pan_rad=cur_pan, is_pan_moving=False)
+        assert math.isclose(target, 0.0, abs_tol=1.0e-9)

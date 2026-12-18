@@ -112,71 +112,18 @@ CONTOUR_SHORE: int = 0
 CONTOUR_OBSTACLE: int = 1
 
 # ============================================================================
-# Hằng số giao thức Servo số Feetech STS / ST3215
-# ============================================================================
-ST3215_HEADER: int = 0xFF
-INST_PING: int = 0x01
-INST_READ: int = 0x02
-INST_WRITE: int = 0x03
-
-STS_TORQUE_ENABLE: int = 40
-STS_ACC: int = 41
-STS_GOAL_POSITION_L: int = 42
-STS_GOAL_TIME_L: int = 44
-STS_GOAL_SPEED_L: int = 46
-STS_PRESENT_POSITION_L: int = 56
-STS_PRESENT_SPEED_L: int = 58
-
-ST3215_TICKS_PER_REV: int = 4096
-ST3215_MIN_TICK: int = 0
-ST3215_MAX_TICK: int = 4095
-ST3215_CENTER_TICK: int = 2048
-
-# Hằng số chế độ điều khiển cổ xoay
-PAN_MODE_EXTERNAL: str = "EXTERNAL_CMD"
-PAN_MODE_IBVS: str = "IBVS_TRASH"
-PAN_MODE_SWEEP: str = "STANDALONE_SWEEP"
-
-STATE_SCAN_360: str = "POST_CAPTURE_360_SCAN"
-
-
-def sanitize_finite(value: float, fallback: float = 0.0) -> float:
-    """Trả về số thực hữu hạn; thay thế NaN / Inf bằng giá trị dự phòng an toàn."""
-    val = float(value)
-    return val if math.isfinite(val) else float(fallback)
-
-
-def clamp(value: float, low: float, high: float) -> float:
-    """Kẹp giá trị số thực trong đoạn [low, high] an toàn với NaN / Inf."""
-    lo = min(float(low), float(high))
-    hi = max(float(low), float(high))
-    val = sanitize_finite(value, 0.0)
-    if val < lo:
-        return lo
-    if val > hi:
-        return hi
-    return val
-
-
-def quat_to_rpy(qx: float, qy: float, qz: float, qw: float) -> Tuple[float, float, float]:
-    """Chuyển đổi quaternion (x, y, z, w) sang góc Euler (roll, pitch, yaw) chuẩn REP-103 FLU."""
-    x = sanitize_finite(qx, 0.0)
-    y = sanitize_finite(qy, 0.0)
-    z = sanitize_finite(qz, 0.0)
-    w = sanitize_finite(qw, 1.0)
-
-    sinr_cosp = 2.0 * (w * x + y * z)
-    cosr_cosp = 1.0 - 2.0 * (x * x + y * y)
-    roll = math.atan2(sinr_cosp, cosr_cosp)
-
-    sinp = 2.0 * (w * y - z * x)
-    pitch = math.copysign(math.pi / 2.0, sinp) if abs(sinp) >= 1.0 else math.asin(sinp)
-
-    siny_cosp = 2.0 * (w * z + x * y)
-    cosy_cosp = 1.0 - 2.0 * (y * y + z * z)
-    yaw = math.atan2(siny_cosp, cosy_cosp)
-    return (roll, pitch, yaw)
-
+from usv_navigation.pan_scan_scheduler import (
+    PAN_MODE_EXTERNAL,
+    PAN_MODE_IBVS,
+    PAN_MODE_SWEEP,
+    STATE_SCAN_360,
+    PanControllerConfig,
+    PanControllerCore,
+    SimPanServo,
+    clamp,
+    quat_to_rpy,
+    sanitize_finite,
+)
 
 def pack_pointcloud2_bytes(points_xyz: Sequence[Tuple[float, float, float]]) -> bytes:
     """Đóng gói nhị phân mảng điểm (x, y, z) chuẩn FLOAT32 little-endian (12 byte/điểm)."""
@@ -185,904 +132,6 @@ def pack_pointcloud2_bytes(points_xyz: Sequence[Tuple[float, float, float]]) -> 
     for idx, (px, py, pz) in enumerate(points_xyz):
         struct.pack_into("<fff", buf, idx * point_step, float(px), float(py), float(pz))
     return bytes(buf)
-
-
-# ============================================================================
-# 1. GIAO THỨC & TRÌNH ĐIỀU KHIỂN SERVO SỐ FEETECH ST3215
-# ============================================================================
-
-
-@dataclass(frozen=True)
-class ST3215Packet:
-    """Gói tin Feetech STS/SCS đã giải mã và xác thực checksum."""
-
-    servo_id: int
-    length: int
-    inst_or_err: int
-    params: bytes
-    checksum: int
-
-
-class ST3215Protocol:
-    """
-    Bộ mã hóa / giải mã gói tin bán song công và quy đổi tọa độ cho Feetech ST3215.
-
-    - Khung gói tin: `0xFF 0xFF ID LEN INST/ERR PARAMS... CHECKSUM`
-    - `LEN = len(PARAMS) + 2`
-    - `CHECKSUM = (~(ID + LEN + INST/ERR + sum(PARAMS))) & 0xFF`
-    - Độ phân giải từ tính 12-bit: `0..4095` xung = `360°` (`4096` bước / `2*pi` rad),
-      vị trí giữa `2048` ứng với `pan_angle_rad = 0.0 rad` (nhìn thẳng mũi tàu `+X`).
-    """
-
-    HEADER = ST3215_HEADER
-    INST_PING = INST_PING
-    INST_READ = INST_READ
-    INST_WRITE = INST_WRITE
-
-    STS_TORQUE_ENABLE = STS_TORQUE_ENABLE
-    STS_ACC = STS_ACC
-    STS_GOAL_POSITION_L = STS_GOAL_POSITION_L
-    STS_GOAL_TIME_L = STS_GOAL_TIME_L
-    STS_GOAL_SPEED_L = STS_GOAL_SPEED_L
-    STS_PRESENT_POSITION_L = STS_PRESENT_POSITION_L
-    STS_PRESENT_SPEED_L = STS_PRESENT_SPEED_L
-
-    TICKS_PER_REV = ST3215_TICKS_PER_REV
-    MIN_TICK = ST3215_MIN_TICK
-    MAX_TICK = ST3215_MAX_TICK
-    CENTER_TICK = ST3215_CENTER_TICK
-    RAD_TO_TICKS: float = float(ST3215_TICKS_PER_REV) / (2.0 * math.pi)
-    TICKS_TO_RAD: float = (2.0 * math.pi) / float(ST3215_TICKS_PER_REV)
-
-    @staticmethod
-    def compute_checksum(
-        servo_id: int,
-        length: int,
-        inst_or_err: int,
-        params: Sequence[int] = (),
-    ) -> int:
-        """Tính byte kiểm tra Feetech STS/SCS: `(~(ID + LEN + INST + sum(PARAMS))) & 0xFF`."""
-        total = (
-            (int(servo_id) & 0xFF)
-            + (int(length) & 0xFF)
-            + (int(inst_or_err) & 0xFF)
-            + sum(int(p) & 0xFF for p in params)
-        )
-        return (~total) & 0xFF
-
-    @classmethod
-    def encode_packet(
-        cls,
-        servo_id: int,
-        instruction: int,
-        params: Sequence[int] = (),
-    ) -> bytes:
-        """Đóng gói khung lệnh Feetech STS/SCS chuẩn `[0xFF, 0xFF, ID, LEN, INST, PARAMS..., CSUM]`."""
-        sid = int(servo_id)
-        if not (0 <= sid <= 0xFE):
-            raise ValueError(f"servo_id phải thuộc [0, 254], nhận được {servo_id}")
-        param_bytes = [int(p) & 0xFF for p in params]
-        length = len(param_bytes) + 2
-        if length > 0xFF:
-            raise ValueError(f"Độ dài gói tin vượt quá 255 byte: {length}")
-        inst = int(instruction) & 0xFF
-        csum = cls.compute_checksum(sid, length, inst, param_bytes)
-        return bytes([0xFF, 0xFF, sid, length, inst, *param_bytes, csum])
-
-    @classmethod
-    def encode_ping(cls, servo_id: int) -> bytes:
-        """Tạo gói tin `INST_PING (0x01)` kiểm tra kết nối servo."""
-        return cls.encode_packet(servo_id, cls.INST_PING, ())
-
-    @classmethod
-    def encode_read(cls, servo_id: int, reg_addr: int, read_len: int) -> bytes:
-        """Tạo gói tin `INST_READ (0x02)` đọc `read_len` byte bắt đầu từ thanh ghi `reg_addr`."""
-        if read_len <= 0 or read_len > 250:
-            raise ValueError(f"read_len không hợp lệ: {read_len}")
-        return cls.encode_packet(
-            servo_id,
-            cls.INST_READ,
-            (int(reg_addr) & 0xFF, int(read_len) & 0xFF),
-        )
-
-    @classmethod
-    def encode_write(cls, servo_id: int, reg_addr: int, data: Sequence[int]) -> bytes:
-        """Tạo gói tin `INST_WRITE (0x03)` ghi chuỗi byte vào thanh ghi `reg_addr`."""
-        if not data:
-            raise ValueError("Dữ liệu ghi thanh ghi không được rỗng")
-        return cls.encode_packet(
-            servo_id,
-            cls.INST_WRITE,
-            (int(reg_addr) & 0xFF, *(int(b) & 0xFF for b in data)),
-        )
-
-    @classmethod
-    def encode_goal_position(
-        cls,
-        servo_id: int,
-        position_ticks: int,
-        speed_ticks: int = 2400,
-        acc: Optional[int] = 50,
-    ) -> bytes:
-        """
-        Tạo lệnh ghi vị trí đích + vận tốc + gia tốc cho Feetech ST3215 (Little-Endian).
-
-        - Mặc định ghi từ `STS_GOAL_POSITION_L = 42` (`[pos_L, pos_H, time_L=0, time_H=0, spd_L, spd_H]`)
-          khi `acc is None`, hoặc ghi gộp liên tiếp từ `STS_ACC = 41`
-          (`[acc, pos_L, pos_H, 0, 0, spd_L, spd_H]` — bao phủ `STS_GOAL_POSITION_L = 42..47`)
-          khi truyền `acc` (`0..254`), tương thích 100% với `WritePosEx` của Feetech SDK.
-        """
-        pos = max(cls.MIN_TICK, min(cls.MAX_TICK, int(round(position_ticks))))
-        spd = max(0, min(cls.MAX_TICK, int(round(speed_ticks))))
-        pos_l = pos & 0xFF
-        pos_h = (pos >> 8) & 0xFF
-        spd_l = spd & 0xFF
-        spd_h = (spd >> 8) & 0xFF
-
-        if acc is None:
-            return cls.encode_write(
-                servo_id,
-                cls.STS_GOAL_POSITION_L,
-                (pos_l, pos_h, 0x00, 0x00, spd_l, spd_h),
-            )
-
-        acc_byte = max(0, min(254, int(round(acc))))
-        return cls.encode_write(
-            servo_id,
-            cls.STS_ACC,
-            (acc_byte, pos_l, pos_h, 0x00, 0x00, spd_l, spd_h),
-        )
-
-    @classmethod
-    def encode_goal_position_at_42(
-        cls,
-        servo_id: int,
-        position_ticks: int,
-        speed_ticks: int = 2400,
-        acc: int = 50,
-    ) -> Tuple[bytes, bytes]:
-        """
-        Trả về cặp gói tin ghi riêng `STS_ACC (41)` và `STS_GOAL_POSITION_L (42)` nếu cần tách lệnh.
-        """
-        acc_pkt = cls.encode_write(servo_id, cls.STS_ACC, (max(0, min(254, int(acc))),))
-        pos_pkt = cls.encode_goal_position(servo_id, position_ticks, speed_ticks, acc=None)
-        return (acc_pkt, pos_pkt)
-
-    @classmethod
-    def encode_read_present_position(cls, servo_id: int, include_speed: bool = True) -> bytes:
-        """Tạo gói tin đọc `STS_PRESENT_POSITION_L (56)` (2 byte vị trí, hoặc 4 byte kèm vận tốc)."""
-        return cls.encode_read(servo_id, cls.STS_PRESENT_POSITION_L, 4 if include_speed else 2)
-
-    @staticmethod
-    def decode_signed_15bit(raw_u16: int) -> int:
-        """Giải mã số nguyên dấu-độ-lớn 15-bit của Feetech STS (bit 15 = dấu âm)."""
-        val = int(raw_u16) & 0xFFFF
-        if val & 0x8000:
-            return -(val & 0x7FFF)
-        return val
-
-    @classmethod
-    def decode_packets(
-        cls,
-        raw: bytes,
-        expected_id: Optional[int] = None,
-    ) -> List[ST3215Packet]:
-        """Quét bộ đệm byte và trích xuất tất cả các gói tin STS/SCS hợp lệ checksum."""
-        buf = bytes(raw)
-        n = len(buf)
-        found: List[ST3215Packet] = []
-        idx = 0
-        while idx + 6 <= n:
-            if buf[idx] != 0xFF or buf[idx + 1] != 0xFF:
-                idx += 1
-                continue
-            sid = buf[idx + 2]
-            if sid == 0xFF:
-                # Xử lý trường hợp dính nhiều byte 0xFF dẫn đầu liên tiếp
-                idx += 1
-                continue
-            length = buf[idx + 3]
-            total_len = 4 + length
-            if length < 2 or idx + total_len > n:
-                idx += 1
-                continue
-            inst_or_err = buf[idx + 4]
-            params = buf[idx + 5 : idx + total_len - 1]
-            csum = buf[idx + total_len - 1]
-            expected_csum = cls.compute_checksum(sid, length, inst_or_err, params)
-            if csum == expected_csum:
-                if expected_id is None or sid == int(expected_id):
-                    found.append(
-                        ST3215Packet(
-                            servo_id=sid,
-                            length=length,
-                            inst_or_err=inst_or_err,
-                            params=params,
-                            checksum=csum,
-                        )
-                    )
-                idx += total_len
-            else:
-                idx += 1
-        return found
-
-    @classmethod
-    def decode_packet(
-        cls,
-        raw: bytes,
-        expected_id: Optional[int] = None,
-    ) -> Optional[ST3215Packet]:
-        """Giải mã gói tin hợp lệ đầu tiên từ chuỗi byte nhận được."""
-        packets = cls.decode_packets(raw, expected_id=expected_id)
-        return packets[0] if packets else None
-
-    @classmethod
-    def decode_present_position_response(
-        cls,
-        raw: bytes,
-        expected_id: Optional[int] = None,
-        tx_echo: Optional[bytes] = None,
-    ) -> Optional[Tuple[int, Optional[int], int]]:
-        """
-        Giải mã phản hồi đọc `STS_PRESENT_POSITION_L (56)`.
-
-        Tự động bỏ qua bản sao dội âm TX (`tx_echo`) trên bus UART bán song công 1 dây.
-        Trả về `(position_ticks, speed_ticks_or_none, status_error_byte)` hoặc `None`.
-        """
-        buf = bytes(raw)
-        if tx_echo and buf.startswith(tx_echo):
-            buf = buf[len(tx_echo) :]
-
-        packets = cls.decode_packets(buf, expected_id=expected_id)
-        for pkt in packets:
-            # Nếu vẫn còn gói dội lệnh READ (INST_READ=0x02, params=[56, 2/4]) thì bỏ qua
-            if (
-                tx_echo is None
-                and pkt.inst_or_err == cls.INST_READ
-                and len(pkt.params) == 2
-                and pkt.params[0] == cls.STS_PRESENT_POSITION_L
-                and pkt.params[1] in (2, 4)
-            ):
-                continue
-            if len(pkt.params) >= 2:
-                raw_pos = pkt.params[0] | (pkt.params[1] << 8)
-                pos_signed = cls.decode_signed_15bit(raw_pos)
-                pos_ticks = max(cls.MIN_TICK, min(cls.MAX_TICK, pos_signed))
-                spd_ticks: Optional[int] = None
-                if len(pkt.params) >= 4:
-                    raw_spd = pkt.params[2] | (pkt.params[3] << 8)
-                    spd_ticks = cls.decode_signed_15bit(raw_spd)
-                return (pos_ticks, spd_ticks, pkt.inst_or_err)
-        return None
-
-    @classmethod
-    def angle_rad_to_ticks(
-        cls,
-        pan_angle_rad: float,
-        max_pan_rad: float = math.radians(135.0),
-        invert_servo_dir: bool = False,
-    ) -> int:
-        """
-        Ánh xạ góc chuẩn ROS REP-103 FLU `pan_angle_rad` (+TRÁI, -PHẢI) sang xung 12-bit `0..4095`.
-
-        - `0.0 rad` -> `2048`
-        - Kẹp biên an toàn trong `[-abs(max_pan_rad), +abs(max_pan_rad)]` (mặc định `±135°`, hỗ trợ `±150°`).
-        - `invert_servo_dir = False`: `+pan` (quay trái) -> `ticks > 2048`.
-        - `invert_servo_dir = True`: `+pan` (quay trái) -> `ticks < 2048` (khi lắp úp ngược trục servo).
-        """
-        lim = min(math.pi, abs(sanitize_finite(max_pan_rad, math.radians(135.0))))
-        clamped_rad = clamp(pan_angle_rad, -lim, lim)
-        sign = -1.0 if invert_servo_dir else 1.0
-        raw_ticks = cls.CENTER_TICK + sign * clamped_rad * cls.RAD_TO_TICKS
-        return max(cls.MIN_TICK, min(cls.MAX_TICK, int(round(raw_ticks))))
-
-    @classmethod
-    def ticks_to_angle_rad(
-        cls,
-        ticks: int,
-        invert_servo_dir: bool = False,
-    ) -> float:
-        """Ánh xạ ngược xung 12-bit `0..4095` (tâm `2048`) về góc FLU `pan_angle_rad` (rad)."""
-        clamped_ticks = max(cls.MIN_TICK, min(cls.MAX_TICK, int(round(ticks))))
-        sign = -1.0 if invert_servo_dir else 1.0
-        return sign * float(clamped_ticks - cls.CENTER_TICK) * cls.TICKS_TO_RAD
-
-    @classmethod
-    def rad_s_to_speed_ticks(cls, speed_rad_s: float) -> int:
-        """Quy đổi tốc độ góc (rad/s) sang đơn vị thanh ghi tốc độ ST3215 (xung/giây, `1..4095`)."""
-        spd = abs(sanitize_finite(speed_rad_s, 0.0)) * cls.RAD_TO_TICKS
-        return max(1, min(cls.MAX_TICK, int(round(spd))))
-
-    @classmethod
-    def speed_ticks_to_rad_s(cls, speed_ticks: int, invert_servo_dir: bool = False) -> float:
-        """Quy đổi vận tốc có dấu từ thanh ghi ST3215 (xung/giây) sang vận tốc góc FLU (rad/s)."""
-        sign = -1.0 if invert_servo_dir else 1.0
-        return sign * float(speed_ticks) * cls.TICKS_TO_RAD
-
-
-@dataclass
-class ST3215DriverConfig:
-    """Tham số cấu hình kết nối phần cứng & giới hạn động học của Servo ST3215."""
-
-    port: str = "/dev/ttyUSB0"
-    baudrate: int = 1000000
-    timeout_sec: float = 0.005
-    servo_id: int = 1
-    max_pan_rad: float = math.radians(135.0)
-    max_pan_speed_rad_s: float = 2.4
-    servo_acc: int = 50
-    invert_servo_dir: bool = False
-    moving_omega_thresh_rad_s: float = 0.15
-    force_dry_run: bool = False
-
-
-@dataclass(frozen=True)
-class ServoStepState:
-    """Trạng thái tức thời của cổ xoay Servo ST3215 sau mỗi chu kỳ cập nhật 50 Hz."""
-
-    pan_angle_rad: float
-    goal_pan_rad: float
-    omega_pan_rad_s: float
-    is_pan_moving: bool
-    position_ticks: int
-    dry_run: bool
-
-
-class ST3215Driver:
-    """
-    Trình điều khiển phần cứng Servo Số Feetech ST3215 qua UART bán song công (`1 Mbps`).
-
-    - Tự động mở cổng `pyserial` khi `port` tồn tại (VD `/dev/ttyUSB0` trên Raspberry Pi 5).
-    - Tự động chuyển sang chế độ mô phỏng động học `dry_run` không gây lỗi khi chạy trên
-      máy trạm WSL2 không cắm cáp USB-UART hoặc chưa cài `pyserial`.
-    - Tính toán tốc độ góc tức thời `omega_pan_rad_s` và cờ `is_pan_moving = |omega_pan| > 0.15` rad/s.
-    """
-
-    def __init__(
-        self,
-        config: Optional[ST3215DriverConfig] = None,
-        serial_handle: Optional[Any] = None,
-    ) -> None:
-        self.config: ST3215DriverConfig = config if config is not None else ST3215DriverConfig()
-        self._serial: Optional[Any] = None
-        self.dry_run: bool = True
-        self.io_error_count: int = 0
-
-        self.present_pan_rad: float = 0.0
-        self.goal_pan_rad: float = 0.0
-        self.omega_pan_rad_s: float = 0.0
-        self.is_pan_moving: bool = False
-        self.present_ticks: int = ST3215_CENTER_TICK
-        self._last_sent_goal_ticks: Optional[int] = None
-        self._tx_cycle_counter: int = 0
-
-        if serial_handle is not None:
-            self._serial = serial_handle
-            self.dry_run = False
-        else:
-            self._try_open_serial()
-
-    def _try_open_serial(self) -> None:
-        if self.config.force_dry_run or not SERIAL_AVAILABLE or not self.config.port:
-            self.dry_run = True
-            return
-        if self.config.port.startswith("/") and not os.path.exists(self.config.port):
-            self.dry_run = True
-            return
-        try:
-            self._serial = serial.Serial(
-                port=self.config.port,
-                baudrate=int(self.config.baudrate),
-                timeout=float(self.config.timeout_sec),
-                write_timeout=float(self.config.timeout_sec),
-            )
-            self.dry_run = False
-        except Exception:  # noqa: BLE001
-            self._serial = None
-            self.dry_run = True
-
-    def clamp_pan_angle(self, angle_rad: float) -> float:
-        """Kẹp góc mục tiêu vào miền cho phép `[-max_pan_rad, +max_pan_rad]`."""
-        lim = min(math.pi, abs(sanitize_finite(self.config.max_pan_rad, math.radians(135.0))))
-        return clamp(angle_rad, -lim, lim)
-
-    def set_goal_angle_rad(self, angle_rad: float) -> float:
-        """Đặt góc xoay mục tiêu (rad, chuẩn FLU `+` quay trái) và trả về góc sau kẹp biên."""
-        self.goal_pan_rad = self.clamp_pan_angle(angle_rad)
-        return self.goal_pan_rad
-
-    def ping(self) -> bool:
-        """Gửi gói `INST_PING (0x01)` kiểm tra phản hồi thực từ servo (trả về True ở `dry_run`)."""
-        if self.dry_run or self._serial is None:
-            return True
-        try:
-            if hasattr(self._serial, "reset_input_buffer"):
-                self._serial.reset_input_buffer()
-            tx = ST3215Protocol.encode_ping(self.config.servo_id)
-            self._serial.write(tx)
-            raw = self._serial.read(len(tx) + 6)
-            if raw.startswith(tx):
-                raw = raw[len(tx) :]
-            pkt = ST3215Protocol.decode_packet(raw, expected_id=self.config.servo_id)
-            return pkt is not None
-        except Exception:  # noqa: BLE001
-            self.io_error_count += 1
-            return False
-
-    def _step_kinematic(self, dt: float) -> ServoStepState:
-        step_dt = max(0.0, sanitize_finite(dt, 0.0))
-        max_spd = max(0.05, sanitize_finite(self.config.max_pan_speed_rad_s, 2.4))
-        err = self.goal_pan_rad - self.present_pan_rad
-
-        if step_dt <= 0.0:
-            omega = 0.0
-        else:
-            max_step = max_spd * step_dt
-            if abs(err) <= max_step:
-                omega = err / step_dt
-                self.present_pan_rad = self.goal_pan_rad
-            else:
-                delta = math.copysign(max_step, err)
-                omega = delta / step_dt
-                self.present_pan_rad += delta
-
-        self.present_pan_rad = self.clamp_pan_angle(self.present_pan_rad)
-        self.omega_pan_rad_s = omega
-        self.is_pan_moving = abs(self.omega_pan_rad_s) > float(
-            self.config.moving_omega_thresh_rad_s
-        )
-        self.present_ticks = ST3215Protocol.angle_rad_to_ticks(
-            self.present_pan_rad,
-            max_pan_rad=self.config.max_pan_rad,
-            invert_servo_dir=self.config.invert_servo_dir,
-        )
-        return ServoStepState(
-            pan_angle_rad=self.present_pan_rad,
-            goal_pan_rad=self.goal_pan_rad,
-            omega_pan_rad_s=self.omega_pan_rad_s,
-            is_pan_moving=self.is_pan_moving,
-            position_ticks=self.present_ticks,
-            dry_run=self.dry_run,
-        )
-
-    def step(self, dt: float) -> ServoStepState:
-        """
-        Thực thi một nhịp điều khiển & đọc phản hồi servo (mặc định 50 Hz -> `dt = 0.02 s`).
-        """
-        if self.dry_run or self._serial is None:
-            return self._step_kinematic(dt)
-
-        step_dt = max(0.0, sanitize_finite(dt, 0.02))
-        goal_ticks = ST3215Protocol.angle_rad_to_ticks(
-            self.goal_pan_rad,
-            max_pan_rad=self.config.max_pan_rad,
-            invert_servo_dir=self.config.invert_servo_dir,
-        )
-        speed_ticks = ST3215Protocol.rad_s_to_speed_ticks(self.config.max_pan_speed_rad_s)
-        self._tx_cycle_counter += 1
-
-        try:
-            # 1. Ghi lệnh vị trí mới khi thay đổi xung mục tiêu (hoặc làm tươi mỗi 25 chu kỳ)
-            if (
-                self._last_sent_goal_ticks != goal_ticks
-                or (self._tx_cycle_counter % 25) == 0
-            ):
-                if hasattr(self._serial, "reset_input_buffer"):
-                    self._serial.reset_input_buffer()
-                tx_write = ST3215Protocol.encode_goal_position(
-                    servo_id=self.config.servo_id,
-                    position_ticks=goal_ticks,
-                    speed_ticks=speed_ticks,
-                    acc=self.config.servo_acc,
-                )
-                self._serial.write(tx_write)
-                if self.config.servo_id != 0xFE:
-                    # Đọc xả phản hồi xác nhận 6 byte (kèm echo nếu có) để sạch đường truyền
-                    self._serial.read(len(tx_write) + 6)
-                self._last_sent_goal_ticks = goal_ticks
-
-            # 2. Đọc vị trí thực tế (và tốc độ thực tế) từ STS_PRESENT_POSITION_L (56)
-            if hasattr(self._serial, "reset_input_buffer"):
-                self._serial.reset_input_buffer()
-            tx_read = ST3215Protocol.encode_read_present_position(
-                self.config.servo_id, include_speed=True
-            )
-            self._serial.write(tx_read)
-            rx_raw = self._serial.read(len(tx_read) + 10)
-
-            decoded = ST3215Protocol.decode_present_position_response(
-                rx_raw,
-                expected_id=self.config.servo_id,
-                tx_echo=tx_read,
-            )
-            if decoded is not None:
-                pos_ticks, spd_ticks, _err = decoded
-                new_pan_rad = ST3215Protocol.ticks_to_angle_rad(
-                    pos_ticks,
-                    invert_servo_dir=self.config.invert_servo_dir,
-                )
-                if step_dt > 1.0e-5:
-                    omega_fd = (new_pan_rad - self.present_pan_rad) / step_dt
-                elif spd_ticks is not None:
-                    omega_fd = ST3215Protocol.speed_ticks_to_rad_s(
-                        spd_ticks,
-                        invert_servo_dir=self.config.invert_servo_dir,
-                    )
-                else:
-                    omega_fd = 0.0
-
-                if spd_ticks is not None and step_dt > 1.0e-5:
-                    omega_reg = ST3215Protocol.speed_ticks_to_rad_s(
-                        spd_ticks,
-                        invert_servo_dir=self.config.invert_servo_dir,
-                    )
-                    # Kết hợp đạo hàm vị trí và thanh ghi tốc độ để bắt chính xác lúc đang quay
-                    omega = omega_reg if abs(omega_reg) > abs(omega_fd) else omega_fd
-                else:
-                    omega = omega_fd
-
-                self.present_ticks = pos_ticks
-                self.present_pan_rad = new_pan_rad
-                self.omega_pan_rad_s = omega
-                self.is_pan_moving = abs(self.omega_pan_rad_s) > float(
-                    self.config.moving_omega_thresh_rad_s
-                )
-                return ServoStepState(
-                    pan_angle_rad=self.present_pan_rad,
-                    goal_pan_rad=self.goal_pan_rad,
-                    omega_pan_rad_s=self.omega_pan_rad_s,
-                    is_pan_moving=self.is_pan_moving,
-                    position_ticks=self.present_ticks,
-                    dry_run=False,
-                )
-        except Exception:  # noqa: BLE001
-            self.io_error_count += 1
-
-        # Dự phòng mượt nếu 1 gói UART bị nhiễu / timeout tạm thời
-        return self._step_kinematic(step_dt)
-
-    def close(self) -> None:
-        """Đóng cổng serial an toàn khi hủy node."""
-        if self._serial is not None:
-            try:
-                if hasattr(self._serial, "close"):
-                    self._serial.close()
-            except Exception:  # noqa: BLE001
-                pass
-            self._serial = None
-
-
-# ============================================================================
-# 2. BỘ ĐIỀU KHIỂN CỔ XOAY 3 CHẾ ĐỘ (EXTERNAL / IBVS / STANDALONE SWEEP)
-# ============================================================================
-
-
-@dataclass
-class PanControllerConfig:
-    """Tham số điều khiển cổ xoay 3 chế độ (External 360-Scan, IBVS P+D, Standalone Sweep)."""
-
-    max_pan_rad: float = math.radians(135.0)
-    # Tham số IBVS Visual Servoing
-    enable_ibvs: bool = True
-    ibvs_ema_alpha: float = 0.35
-    ibvs_deadband: float = 0.04
-    ibvs_kp_rad_s: float = 1.50
-    ibvs_kd_rad: float = 0.14
-    ibvs_max_slew_rad_s: float = 1.80
-    ibvs_default_dt_sec: float = 0.10
-    ibvs_target_timeout_sec: float = 0.50
-    min_trash_confidence: float = 0.45
-    max_collectible_width_m: float = 0.18
-    # Tham số lệnh ngoài (/usv/mission_pan_cmd)
-    external_cmd_timeout_sec: float = 2.50
-    # Tham số tự động quét độc lập (Standalone Sweep)
-    enable_standalone_sweep: bool = True
-    sweep_step_rad: float = math.radians(45.0)
-    sweep_dwell_sec: float = 0.50
-    sweep_settle_tol_rad: float = 0.06
-
-
-class PanControllerCore:
-    """
-    Bộ điều phối góc quay cổ camera 3 chế độ bằng Python thuần:
-      (a) `EXTERNAL_CMD`: Theo dõi `/usv/mission_pan_cmd` (ưu tiên cao nhất trong lúc
-          `POST_CAPTURE_360_SCAN` để đảm bảo quét đủ 360° không bị cắt ngang).
-      (b) `IBVS_TRASH`: Khóa mục tiêu `CLASS_TRASH` vào tâm ảnh dựa trên `norm_x_error`
-          (`[-1, +1]`, `+` lệch trái -> quay trái `+pan`), lọc nhiễu sóng bằng EMA
-          (`alpha = 0.35`), vùng chết `|e| <= 0.04` và bước điều khiển P+D giới hạn gia tốc.
-      (c) `STANDALONE_SWEEP`: Quét qua lại (ping-pong) các mốc góc với thời gian dừng
-          chờ ổn định (`sweep_dwell_sec`) khi không có mục tiêu rác hay lệnh ngoài.
-    """
-
-    def __init__(self, config: Optional[PanControllerConfig] = None) -> None:
-        self.config: PanControllerConfig = (
-            config if config is not None else PanControllerConfig()
-        )
-        self.roll_rad: float = 0.0
-        self.pitch_rad: float = 0.0
-        self.mission_state: str = ""
-        self.active_mode: str = PAN_MODE_SWEEP
-
-        # Trạng thái External Command
-        self.external_pan_cmd_rad: float = 0.0
-        self.last_external_cmd_sec: Optional[float] = None
-
-        # Trạng thái IBVS Visual Servoing
-        self.locked_track_id: int = -1
-        self.ibvs_ema_error: Optional[float] = None
-        self.ibvs_target_pan_rad: Optional[float] = None
-        self.last_ibvs_update_sec: Optional[float] = None
-        self.last_ibvs_omega_cmd: float = 0.0
-
-        # Trạng thái Standalone Sweep (ping-pong mượt không giật 270°)
-        self.sweep_angles: List[float] = self._build_sweep_angles()
-        self._sweep_idx: int = len(self.sweep_angles) // 2
-        self._sweep_dir: int = 1
-        self._sweep_dwell_start_sec: Optional[float] = None
-
-    def _build_sweep_angles(self) -> List[float]:
-        lim = min(math.pi, abs(sanitize_finite(self.config.max_pan_rad, math.radians(135.0))))
-        step = max(math.radians(15.0), abs(sanitize_finite(self.config.sweep_step_rad, math.radians(45.0))))
-        angles: List[float] = []
-        a = -lim
-        while a <= lim + 1.0e-6:
-            angles.append(round(clamp(a, -lim, lim), 6))
-            a += step
-        if not angles:
-            angles = [0.0]
-        return angles
-
-    def clamp_pan(self, angle_rad: float) -> float:
-        lim = min(math.pi, abs(sanitize_finite(self.config.max_pan_rad, math.radians(135.0))))
-        return clamp(angle_rad, -lim, lim)
-
-    def update_imu_quaternion(self, qx: float, qy: float, qz: float, qw: float) -> Tuple[float, float]:
-        """Cập nhật `roll_rad`, `pitch_rad` từ quaternion của `/usv/imu/data`."""
-        r, p, _ = quat_to_rpy(qx, qy, qz, qw)
-        self.roll_rad = r
-        self.pitch_rad = p
-        return (self.roll_rad, self.pitch_rad)
-
-    def update_imu_rpy(self, roll_rad: float, pitch_rad: float) -> None:
-        """Cập nhật trực tiếp góc `roll_rad`, `pitch_rad` (rad)."""
-        self.roll_rad = sanitize_finite(roll_rad, 0.0)
-        self.pitch_rad = sanitize_finite(pitch_rad, 0.0)
-
-    def update_mission_state(self, state_str: str) -> None:
-        """Ghi nhận trạng thái máy trạng thái nhiệm vụ từ `/usv/mission_state`."""
-        self.mission_state = str(state_str or "").strip()
-
-    def update_external_cmd(self, pan_cmd_rad: float, now_sec: float) -> float:
-        """Nhận lệnh góc xoay từ `/usv/mission_pan_cmd` (`std_msgs/msg/Float32`)."""
-        self.external_pan_cmd_rad = self.clamp_pan(pan_cmd_rad)
-        self.last_external_cmd_sec = sanitize_finite(now_sec, 0.0)
-        return self.external_pan_cmd_rad
-
-    def reset_ibvs(self) -> None:
-        """Xóa bộ lọc và khóa mục tiêu IBVS khi mất dấu rác hoặc chuyển sang quét 360°."""
-        self.locked_track_id = -1
-        self.ibvs_ema_error = None
-        self.ibvs_target_pan_rad = None
-        self.last_ibvs_update_sec = None
-        self.last_ibvs_omega_cmd = 0.0
-
-    def update_ibvs_error(
-        self,
-        norm_x_error: float,
-        now_sec: float,
-        current_pan_rad: Optional[float] = None,
-        track_id: int = -1,
-        dt_override: Optional[float] = None,
-    ) -> float:
-        """
-        Thực hiện 1 nhịp điều khiển Visual Servoing (IBVS) theo sai số ngang ảnh `norm_x_error`:
-          - `norm_x_error` thuộc `[-1.0, +1.0]` (`> 0`: vật lệch TRÁI tâm ảnh -> quay TRÁI `+pan`).
-          - Lọc mượt EMA với hệ số `alpha = 0.35`.
-          - Vùng chết `|e_ema| <= 0.04`: giữ nguyên góc đích, triệt tiêu dao động chattering.
-          - Luật P+D kết hợp giới hạn tốc độ biến thiên `ibvs_max_slew_rad_s`.
-        """
-        t_now = sanitize_finite(now_sec, 0.0)
-        e_raw = clamp(norm_x_error, -1.0, 1.0)
-        tid = int(track_id)
-
-        # Nếu đổi sang một track_id khác hoàn toàn thì khởi tạo lại bộ lọc EMA cho mục tiêu mới
-        if tid >= 0 and self.locked_track_id >= 0 and tid != self.locked_track_id:
-            self.ibvs_ema_error = None
-        if tid >= 0:
-            self.locked_track_id = tid
-
-        if dt_override is not None:
-            dt = max(1.0e-4, min(0.5, sanitize_finite(dt_override, self.config.ibvs_default_dt_sec)))
-        elif self.last_ibvs_update_sec is None:
-            dt = max(1.0e-4, sanitize_finite(self.config.ibvs_default_dt_sec, 0.10))
-        else:
-            raw_dt = t_now - self.last_ibvs_update_sec
-            if raw_dt <= 1.0e-4:
-                dt = max(1.0e-4, sanitize_finite(self.config.ibvs_default_dt_sec, 0.10))
-            else:
-                dt = min(0.5, raw_dt)
-
-        alpha = clamp(self.config.ibvs_ema_alpha, 0.01, 1.0)
-        if self.ibvs_ema_error is None:
-            e_filt = e_raw
-            de_dt = 0.0
-        else:
-            prev_e = self.ibvs_ema_error
-            e_filt = alpha * e_raw + (1.0 - alpha) * prev_e
-            de_dt = (e_filt - prev_e) / dt
-
-        self.ibvs_ema_error = e_filt
-        self.last_ibvs_update_sec = t_now
-
-        if self.ibvs_target_pan_rad is None:
-            base_pan = current_pan_rad if current_pan_rad is not None else 0.0
-            self.ibvs_target_pan_rad = self.clamp_pan(base_pan)
-
-        # Vùng chết |e_filt| <= 0.04: giữ nguyên góc pan mục tiêu, không nhích servo
-        if abs(e_filt) <= abs(float(self.config.ibvs_deadband)):
-            self.last_ibvs_omega_cmd = 0.0
-            return self.ibvs_target_pan_rad
-
-        omega_raw = (
-            float(self.config.ibvs_kp_rad_s) * e_filt
-            + float(self.config.ibvs_kd_rad) * de_dt
-        )
-        max_slew = max(0.05, abs(float(self.config.ibvs_max_slew_rad_s)))
-        omega_cmd = clamp(omega_raw, -max_slew, max_slew)
-        self.last_ibvs_omega_cmd = omega_cmd
-
-        step_rad = omega_cmd * dt
-        self.ibvs_target_pan_rad = self.clamp_pan(self.ibvs_target_pan_rad + step_rad)
-        return self.ibvs_target_pan_rad
-
-    def ingest_env_objects_for_ibvs(
-        self,
-        objects: Sequence[Any],
-        now_sec: float,
-        current_pan_rad: float,
-    ) -> bool:
-        """
-        Chọn mục tiêu `CLASS_TRASH` thu gom được tốt nhất trong khung hình để cập nhật IBVS.
-
-        Ưu tiên giữ `locked_track_id` đang bám để tránh nhảy mục tiêu qua lại khi có cụm rác;
-        nếu chưa khóa thì chọn mảnh rác gần nhất (hoặc gần tâm ảnh nhất).
-        Trả về `True` nếu tìm thấy mục tiêu rác hợp lệ và đã cập nhật IBVS.
-        """
-        if not self.config.enable_ibvs or self.mission_state == STATE_SCAN_360:
-            return False
-
-        candidates: List[Any] = []
-        for obj in objects:
-            if int(getattr(obj, "class_id", -1)) != CLASS_TRASH:
-                continue
-            conf = sanitize_finite(getattr(obj, "confidence", 0.0), 0.0)
-            if conf < float(self.config.min_trash_confidence):
-                continue
-            size_valid = bool(getattr(obj, "size_valid", False))
-            width_m = sanitize_finite(getattr(obj, "width_plane_m", 0.0), 0.0)
-            if size_valid and width_m > float(self.config.max_collectible_width_m):
-                # Rác quá khổ được chuyển thành vật cản né tránh, không khóa IBVS vớt
-                continue
-            inv_reason = str(getattr(obj, "invalid_reason", "") or "").strip().upper()
-            if inv_reason in ("OUT_OF_WATER", "ABOVE_HORIZON"):
-                continue
-            norm_err = getattr(obj, "norm_x_error", float("nan"))
-            if not math.isfinite(float(norm_err)):
-                continue
-            candidates.append(obj)
-
-        if not candidates:
-            return False
-
-        chosen = None
-        if self.locked_track_id >= 0:
-            for obj in candidates:
-                if int(getattr(obj, "track_id", -1)) == self.locked_track_id:
-                    chosen = obj
-                    break
-
-        if chosen is None:
-            def _score_key(o: Any) -> Tuple[int, float, float]:
-                r_valid = bool(getattr(o, "range_valid", False))
-                xm = sanitize_finite(getattr(o, "x_m", 99.0), 99.0)
-                ym = sanitize_finite(getattr(o, "y_m", 99.0), 99.0)
-                dist = math.hypot(xm, ym) if (r_valid and xm > 0.0) else 99.0
-                return (0 if r_valid else 1, dist, abs(float(getattr(o, "norm_x_error", 0.0))))
-
-            candidates.sort(key=_score_key)
-            chosen = candidates[0]
-
-        self.update_ibvs_error(
-            norm_x_error=float(getattr(chosen, "norm_x_error", 0.0)),
-            now_sec=now_sec,
-            current_pan_rad=current_pan_rad,
-            track_id=int(getattr(chosen, "track_id", -1)),
-        )
-        return True
-
-    def _step_standalone_sweep(
-        self,
-        now_sec: float,
-        current_pan_rad: float,
-        is_pan_moving: bool,
-    ) -> float:
-        if not self.config.enable_standalone_sweep or not self.sweep_angles:
-            return 0.0
-        target = self.sweep_angles[self._sweep_idx]
-        settled = (not is_pan_moving) and (
-            abs(current_pan_rad - target) <= float(self.config.sweep_settle_tol_rad)
-        )
-        if not settled:
-            self._sweep_dwell_start_sec = None
-            return target
-
-        if self._sweep_dwell_start_sec is None:
-            self._sweep_dwell_start_sec = now_sec
-            return target
-
-        if (now_sec - self._sweep_dwell_start_sec) >= float(self.config.sweep_dwell_sec):
-            self._sweep_dwell_start_sec = None
-            if len(self.sweep_angles) > 1:
-                next_idx = self._sweep_idx + self._sweep_dir
-                if next_idx >= len(self.sweep_angles):
-                    self._sweep_dir = -1
-                    next_idx = len(self.sweep_angles) - 2
-                elif next_idx < 0:
-                    self._sweep_dir = 1
-                    next_idx = 1
-                self._sweep_idx = max(0, min(len(self.sweep_angles) - 1, next_idx))
-            target = self.sweep_angles[self._sweep_idx]
-        return target
-
-    def step(
-        self,
-        now_sec: float,
-        current_pan_rad: float,
-        is_pan_moving: bool,
-    ) -> Tuple[float, str]:
-        """
-        Quyết định góc xoay mục tiêu `(desired_pan_rad, active_mode)` ở nhịp 50 Hz.
-        """
-        t_now = sanitize_finite(now_sec, 0.0)
-        ext_active = (
-            self.last_external_cmd_sec is not None
-            and (t_now - self.last_external_cmd_sec) <= float(self.config.external_cmd_timeout_sec)
-            and (t_now - self.last_external_cmd_sec) >= -1.0e-3
-        )
-        ibvs_active = (
-            self.config.enable_ibvs
-            and self.ibvs_target_pan_rad is not None
-            and self.last_ibvs_update_sec is not None
-            and (t_now - self.last_ibvs_update_sec) <= float(self.config.ibvs_target_timeout_sec)
-            and (t_now - self.last_ibvs_update_sec) >= -1.0e-3
-        )
-
-        # 1. Trong pha Dừng & Quét Xác nhận 360°, lệnh quét của mission_manager có quyền tuyệt đối
-        if self.mission_state == STATE_SCAN_360 and ext_active:
-            self.reset_ibvs()
-            self.active_mode = PAN_MODE_EXTERNAL
-            return (self.external_pan_cmd_rad, PAN_MODE_EXTERNAL)
-
-        # 2. Khi có mục tiêu rác đang khóa trong khung hình -> IBVS bám mượt tốc độ cao
-        if ibvs_active and self.ibvs_target_pan_rad is not None:
-            self._sweep_dwell_start_sec = None
-            self.active_mode = PAN_MODE_IBVS
-            return (self.ibvs_target_pan_rad, PAN_MODE_IBVS)
-
-        # Gỡ mục tiêu IBVS đã quá hạn để lần khóa tiếp theo đồng bộ từ góc servo thực tế
-        if self.ibvs_target_pan_rad is not None:
-            self.reset_ibvs()
-
-        # 3. Khi có lệnh góc từ /usv/mission_pan_cmd (tuần tra C* / IACO / hướng sơ bộ)
-        if ext_active:
-            self._sweep_dwell_start_sec = None
-            self.active_mode = PAN_MODE_EXTERNAL
-            return (self.external_pan_cmd_rad, PAN_MODE_EXTERNAL)
-
-        # 4. Chế độ tự hành quét độc lập (Standalone Sweep Mode) kèm thời gian dừng ổn định ảnh
-        sweep_target = self._step_standalone_sweep(t_now, current_pan_rad, is_pan_moving)
-        self.active_mode = PAN_MODE_SWEEP
-        return (sweep_target, PAN_MODE_SWEEP)
 
 
 # ============================================================================
@@ -1104,14 +153,14 @@ class PerceptionBridgeConfig:
     max_obstacle_width_m: float = 4.0
     min_range_m: float = 0.15
     max_range_m: float = 12.0
-    voxel_decay_sec: float = 15.0
+    voxel_decay_sec: float = 25.0
     grid_cell_m: float = 0.10
     obstacle_z_base_m: float = 0.10
     pan_history_max_len: int = 150
     # Đường biên tiếp giáp vật/nước: nội suy dày để không có khe lọt thân tàu 0.32 m
     contour_point_spacing_m: float = 0.08
     contour_max_bridge_gap_m: float = 1.0
-    # Bờ nhớ lâu hơn vật cản (None = dùng chung voxel_decay_sec)
+    # Bờ nhớ lâu hơn vật cản (None = dùng chung voxel_decay_sec; Node ROS đặt mặc định 60.0 s)
     shore_decay_sec: Optional[float] = None
     # "Bóng che" phía sau chuỗi điểm vật cản (vùng bị chính vật che khuất)
     obstacle_shadow_enabled: bool = True
@@ -1678,7 +727,7 @@ class PerceptionBridgeCore:
 
     def prune_and_project_to_base(self, now_sec: float) -> List[Tuple[float, float, float]]:
         """
-        Xóa các ô quá hạn `voxel_decay_sec` (`15.0 s`) và chiếu toàn bộ ô còn hiệu lực
+        Xóa các ô quá hạn `voxel_decay_sec` (mặc định `25.0 s`) và chiếu toàn bộ ô còn hiệu lực
         từ `odom` về khung `base_link` (`z = 0.10 m`) để phát `PointCloud2` lên `/camera_obstacles`.
         """
         t_now = sanitize_finite(now_sec, 0.0)
@@ -1737,15 +786,17 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         self.declare_parameter("servo_id", 1)
         self.declare_parameter("servo_acc", 50)
         self.declare_parameter("invert_servo_dir", False)
+        self.declare_parameter("external_mount_driver", True)
         self.declare_parameter("force_dry_run", False)
-        self.declare_parameter("max_pan_deg", 135.0)
+        self.declare_parameter("max_pan_deg", 85.0)
         self.declare_parameter("max_pan_speed_rad_s", 2.4)
         self.declare_parameter("moving_omega_thresh_rad_s", 0.15)
         self.declare_parameter("mount_rate_hz", 50.0)
 
         # --- Tham số Bộ điều khiển cổ xoay 3 chế độ ---
-        self.declare_parameter("enable_ibvs", True)
+        self.declare_parameter("enable_ibvs", False)
         self.declare_parameter("enable_standalone_sweep", True)
+        self.declare_parameter("sweep_max_deg", 60.0)
         self.declare_parameter("ibvs_ema_alpha", 0.35)
         self.declare_parameter("ibvs_deadband", 0.04)
         self.declare_parameter("ibvs_kp_rad_s", 1.50)
@@ -1753,7 +804,7 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         self.declare_parameter("ibvs_max_slew_rad_s", 1.80)
         self.declare_parameter("ibvs_target_timeout_sec", 0.50)
         self.declare_parameter("external_cmd_timeout_sec", 2.50)
-        self.declare_parameter("sweep_step_deg", 45.0)
+        self.declare_parameter("sweep_step_deg", 30.0)
         self.declare_parameter("sweep_dwell_sec", 0.50)
         self.declare_parameter("min_trash_confidence", 0.45)
 
@@ -1768,7 +819,7 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         self.declare_parameter("fallback_obstacle_radius_m", 0.12)
         self.declare_parameter("min_range_m", 0.15)
         self.declare_parameter("max_range_m", 12.0)
-        self.declare_parameter("voxel_decay_sec", 15.0)
+        self.declare_parameter("voxel_decay_sec", 25.0)
         self.declare_parameter("grid_cell_m", 0.10)
         self.declare_parameter("obstacle_z_base_m", 0.10)
         self.declare_parameter("contour_point_spacing_m", 0.08)
@@ -1791,21 +842,13 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         max_pan_rad = math.radians(float(self.get_parameter("max_pan_deg").value))
         max_collect_w = float(self.get_parameter("max_collectible_width_m").value)
 
-        driver_cfg = ST3215DriverConfig(
-            port=resolved_port,
-            baudrate=int(self.get_parameter("baudrate").value),
-            timeout_sec=float(self.get_parameter("serial_timeout_sec").value),
-            servo_id=int(self.get_parameter("servo_id").value),
+        self.external_mount_driver = bool(self.get_parameter("external_mount_driver").value)
+        self._ext_pan_rad: float = 0.0
+        self._ext_pan_moving: bool = False
+        self.driver = SimPanServo(
             max_pan_rad=max_pan_rad,
-            max_pan_speed_rad_s=float(self.get_parameter("max_pan_speed_rad_s").value),
-            servo_acc=int(self.get_parameter("servo_acc").value),
-            invert_servo_dir=bool(self.get_parameter("invert_servo_dir").value),
-            moving_omega_thresh_rad_s=float(
-                self.get_parameter("moving_omega_thresh_rad_s").value
-            ),
-            force_dry_run=bool(self.get_parameter("force_dry_run").value),
+            max_speed_rad_s=float(self.get_parameter("max_pan_speed_rad_s").value),
         )
-        self.driver = ST3215Driver(config=driver_cfg)
 
         ctrl_cfg = PanControllerConfig(
             max_pan_rad=max_pan_rad,
@@ -1822,6 +865,7 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
                 self.get_parameter("external_cmd_timeout_sec").value
             ),
             enable_standalone_sweep=bool(self.get_parameter("enable_standalone_sweep").value),
+            sweep_max_rad=math.radians(float(self.get_parameter("sweep_max_deg").value)),
             sweep_step_rad=math.radians(float(self.get_parameter("sweep_step_deg").value)),
             sweep_dwell_sec=float(self.get_parameter("sweep_dwell_sec").value),
         )
@@ -1861,14 +905,22 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         cmd_vel_topic = str(self.get_parameter("cmd_vel_topic").value)
 
         # --- Publishers ---
-        self.mount_pub = self.create_publisher(
-            MountPoseState, "/usv/camera_mount_state", 20
+        self.mount_pub = (
+            None
+            if self.external_mount_driver
+            else self.create_publisher(MountPoseState, "/usv/camera_mount_state", 20)
         )
+        self.pan_cmd_deg_pub = self.create_publisher(Float32, "/camera/pan_cmd_deg", 20)
+        self.person_alert_pub = self.create_publisher(Bool, "/usv/person_alert", 10)
         self.pc_pub = self.create_publisher(PointCloud2, "/camera_obstacles", 10)
         self.cmd_vel_pub = self.create_publisher(Twist, cmd_vel_topic, 10)
         self.rear_clear_pub = self.create_publisher(Bool, "/usv/rear_clear", 10)
 
         # --- Subscribers ---
+        if self.external_mount_driver:
+            self.mount_sub = self.create_subscription(
+                MountPoseState, "/usv/camera_mount_state", self._ext_mount_cb, 20
+            )
         self.reverse_req_sub = self.create_subscription(
             Bool, "/usv/reverse_request", self._reverse_request_cb, 10
         )
@@ -1889,9 +941,9 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         self.pc_timer = self.create_timer(1.0 / publish_hz, self._obstacles_tick)
 
         mode_desc = (
-            f"DRY-RUN (mô phỏng servo, không thấy {resolved_port})"
-            if self.driver.dry_run
-            else f"HARDWARE UART ({resolved_port} @ {driver_cfg.baudrate} bps, ID={driver_cfg.servo_id})"
+            "EXTERNAL MOUNT (stm32_mavlink_bridge -> /camera/pan_cmd_deg)"
+            if self.external_mount_driver
+            else "SIM PAN SERVO (Gazebo dry-run)"
         )
         self.get_logger().info(
             f"CameraPanBridge sẵn sàng [{mode_desc}]: pan=±{math.degrees(max_pan_rad):.0f}°, "
@@ -1921,21 +973,36 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
     def _publish_emergency_zero_twist(self) -> None:
         self.cmd_vel_pub.publish(Twist())
 
+    def _ext_mount_cb(self, msg: MountPoseState) -> None:
+        self._ext_pan_rad = float(msg.pan_angle_rad)
+        self._ext_pan_moving = bool(msg.is_pan_moving)
+        stamp_sec = extract_msg_stamp_sec(msg)
+        if stamp_sec <= 0.0:
+            stamp_sec = self._now_sec()
+        self.perception.record_mount_sample(
+            timestamp_sec=stamp_sec,
+            pan_angle_rad=self._ext_pan_rad,
+            is_pan_moving=self._ext_pan_moving,
+        )
+
     def _reverse_request_cb(self, msg: Bool) -> None:
         self._reverse_req_sec = self._now_sec() if bool(msg.data) else None
 
     def _env_cb(self, msg: EnvironmentState) -> None:
         now_sec = self._now_sec()
+        if bool(getattr(msg, "person_alert", False)):
+            self.person_alert_pub.publish(Bool(data=True))
         res = self.perception.ingest_env_state(msg, now_sec)
         if res.emergency_stop:
             self._publish_emergency_zero_twist()
             return
         if res.stale_rejected:
             return
+        cur_pan = self._ext_pan_rad if self.external_mount_driver else self.driver.present_pan_rad
         self.pan_controller.ingest_env_objects_for_ibvs(
             msg.objects,
             now_sec=now_sec,
-            current_pan_rad=self.driver.present_pan_rad,
+            current_pan_rad=cur_pan,
         )
 
     def _mount_tick(self) -> None:
@@ -1948,10 +1015,14 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
             dt = raw_dt if 0.0 < raw_dt <= 0.25 else self._mount_dt
         self._last_mount_tick_sec = now_sec
 
+        cur_pan = self._ext_pan_rad if self.external_mount_driver else self.driver.present_pan_rad
+        cur_moving = (
+            self._ext_pan_moving if self.external_mount_driver else self.driver.is_pan_moving
+        )
         desired_pan, _mode = self.pan_controller.step(
             now_sec=now_sec,
-            current_pan_rad=self.driver.present_pan_rad,
-            is_pan_moving=self.driver.is_pan_moving,
+            current_pan_rad=cur_pan,
+            is_pan_moving=cur_moving,
         )
         # Khi guidance xin lùi mà phía sau chưa được nhìn: xoay camera sang bên chưa thấy
         # (trừ lúc mission_manager đang quét 360° có quyền tuyệt đối).
@@ -1963,6 +1034,11 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
             side = self.perception.rear_unseen_side(now_sec)
             if side != 0:
                 desired_pan = float(side) * self.max_pan_rad
+
+        self.pan_cmd_deg_pub.publish(Float32(data=float(math.degrees(desired_pan))))
+        if self.external_mount_driver or self.mount_pub is None:
+            return
+
         self.driver.set_goal_angle_rad(desired_pan)
         servo_state = self.driver.step(dt)
         self.perception.record_mount_sample(
@@ -2012,7 +1088,6 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         self.rear_clear_pub.publish(Bool(data=bool(self.perception.rear_clear(now_sec))))
 
     def destroy_node(self) -> bool:
-        self.driver.close()
         return super().destroy_node()
 
 

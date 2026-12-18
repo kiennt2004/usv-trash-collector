@@ -1,0 +1,298 @@
+"""Unit tests cho `MissionManagerNode` bằng Python thuần (không cần ROS 2 DDS)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from usv_navigation.mission_manager_node import (
+    BuiltinTime,
+    DetectedObject,
+    EnvironmentState,
+    MountPoseState,
+    Odometry,
+    STATE_PHASE1_CSTAR,
+    STATE_SCAN_360,
+    STATE_STAGE2_COLLECT,
+    STATE_WAIT_NAV2,
+    _MissionManagerCoreMixin,
+)
+
+
+@dataclass
+class _StubParam:
+    value: Any
+
+
+class _StubTimeNow:
+    def __init__(self, sec_float: float) -> None:
+        self.nanoseconds = int(round(float(sec_float) * 1.0e9))
+
+    def to_msg(self) -> BuiltinTime:
+        total_ns = max(0, self.nanoseconds)
+        return BuiltinTime(
+            sec=int(total_ns // 1_000_000_000),
+            nanosec=int(total_ns % 1_000_000_000),
+        )
+
+
+class _StubClock:
+    def __init__(self) -> None:
+        self.sec: float = 0.0
+
+    def now(self) -> _StubTimeNow:
+        return _StubTimeNow(self.sec)
+
+
+class _StubLogger:
+    def __init__(self) -> None:
+        self.messages: List[Tuple[str, str]] = []
+
+    def info(self, msg: str) -> None:
+        self.messages.append(("INFO", str(msg)))
+
+    def warn(self, msg: str) -> None:
+        self.messages.append(("WARN", str(msg)))
+
+    def error(self, msg: str) -> None:
+        self.messages.append(("ERROR", str(msg)))
+
+
+class _StubPublisher:
+    def __init__(self, msg_type: Any, topic: str) -> None:
+        self.msg_type = msg_type
+        self.topic = topic
+        self.history: List[Any] = []
+
+    def publish(self, msg: Any) -> None:
+        self.history.append(msg)
+
+
+class _StubFuture:
+    def __init__(self) -> None:
+        self._done: bool = False
+        self._result: Any = None
+        self._exc: Optional[BaseException] = None
+        self._callbacks: List[Callable[["_StubFuture"], None]] = []
+
+    def add_done_callback(self, cb: Callable[["_StubFuture"], None]) -> None:
+        if self._done:
+            cb(self)
+        else:
+            self._callbacks.append(cb)
+
+    def set_result(self, res: Any) -> None:
+        self._result = res
+        self._done = True
+        cbs = list(self._callbacks)
+        self._callbacks.clear()
+        for cb in cbs:
+            cb(self)
+
+    def result(self) -> Any:
+        if self._exc is not None:
+            raise self._exc
+        return self._result
+
+
+class _StubGoalHandle:
+    def __init__(self, accepted: bool = True) -> None:
+        self.accepted: bool = accepted
+        self.cancel_count: int = 0
+        self.result_future: _StubFuture = _StubFuture()
+
+    def get_result_async(self) -> _StubFuture:
+        return self.result_future
+
+    def cancel_goal_async(self) -> _StubFuture:
+        self.cancel_count += 1
+        fut = _StubFuture()
+        fut.set_result(True)
+        return fut
+
+
+class _StubActionClient:
+    def __init__(self) -> None:
+        self.ready: bool = True
+        self.sent_goals: List[Tuple[Any, _StubFuture]] = []
+        self.auto_accept: bool = True
+        self.handles: List[_StubGoalHandle] = []
+
+    def server_is_ready(self) -> bool:
+        return self.ready
+
+    def send_goal_async(self, goal_msg: Any) -> _StubFuture:
+        fut = _StubFuture()
+        self.sent_goals.append((goal_msg, fut))
+        if self.auto_accept:
+            handle = _StubGoalHandle(accepted=True)
+            self.handles.append(handle)
+            fut.set_result(handle)
+        return fut
+
+
+class StubRosNodeBase:
+    """Lớp nền giả lập giao diện `rclpy.node.Node` cho unit test tất định."""
+
+    def __init__(
+        self,
+        node_name: str = "mission_manager",
+        parameter_overrides: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        self._node_name = node_name
+        self._param_overrides: Dict[str, Any] = dict(parameter_overrides or {})
+        self._params: Dict[str, _StubParam] = {}
+        self._clock = _StubClock()
+        self._logger = _StubLogger()
+        self.publishers_by_topic: Dict[str, _StubPublisher] = {}
+        self.subscriptions_by_topic: Dict[str, Callable[[Any], None]] = {}
+        self.timers: List[Tuple[float, Callable[[], None]]] = []
+
+    def declare_parameter(self, name: str, default_value: Any) -> _StubParam:
+        val = self._param_overrides.get(name, default_value)
+        p = _StubParam(val)
+        self._params[name] = p
+        return p
+
+    def get_parameter(self, name: str) -> _StubParam:
+        return self._params[name]
+
+    def create_publisher(self, msg_type: Any, topic: str, _qos: Any) -> _StubPublisher:
+        pub = _StubPublisher(msg_type, topic)
+        self.publishers_by_topic[topic] = pub
+        return pub
+
+    def create_subscription(
+        self, _msg_type: Any, topic: str, callback: Callable[[Any], None], _qos: Any
+    ) -> Callable[[Any], None]:
+        self.subscriptions_by_topic[topic] = callback
+        return callback
+
+    def create_timer(self, period_sec: float, callback: Callable[[], None]) -> Tuple[float, Any]:
+        entry = (float(period_sec), callback)
+        self.timers.append(entry)
+        return entry
+
+    def get_clock(self) -> _StubClock:
+        return self._clock
+
+    def get_logger(self) -> _StubLogger:
+        return self._logger
+
+    def set_sim_time(self, sec: float) -> None:
+        self._clock.sec = float(sec)
+
+
+class _MissionManagerHarness(_MissionManagerCoreMixin, StubRosNodeBase):
+    """Phiên bản kiểm thử dùng chung 100% logic của `MissionManagerNode`."""
+
+    def __init__(
+        self,
+        parameter_overrides: Optional[Dict[str, Any]] = None,
+        action_client: Optional[_StubActionClient] = None,
+    ) -> None:
+        StubRosNodeBase.__init__(
+            self,
+            node_name="mission_manager",
+            parameter_overrides=parameter_overrides,
+        )
+        client = action_client if action_client is not None else _StubActionClient()
+        self._init_mission_manager(action_client=client)
+
+
+def _odom_at(x: float, y: float) -> Odometry:
+    msg = Odometry()
+    msg.pose.pose.position.x = x
+    msg.pose.pose.position.y = y
+    msg.pose.pose.orientation.w = 1.0
+    return msg
+
+
+def test_mission_manager_patrol_ping_pong_60_and_no_premark() -> None:
+    """Kiểm chứng chuyển pha C*, không tô sẵn 10 ô, và cổ xoay tuần tra ping-pong ±60°."""
+    mgr = _MissionManagerHarness(
+        parameter_overrides={
+            "load_existing_heatmap": False,
+            "mission_x_min": 0.0,
+            "mission_x_max": 10.0,
+            "mission_y_min": -3.0,
+            "mission_y_max": 3.0,
+            "coverage_cell_size_m": 1.0,
+        }
+    )
+    assert mgr.state == STATE_WAIT_NAV2
+
+    mgr.set_sim_time(1.0)
+    mgr._odom_cb(_odom_at(1.0, 0.0))
+    mgr._tick()
+    mgr.set_sim_time(2.6)
+    mgr._tick()
+    assert mgr.state == STATE_PHASE1_CSTAR
+
+    before_covered = mgr.coverage_grid.count_states()["covered"]
+    mgr._tick()  # Gửi chặng C* đầu tiên (auto_advance=False)
+    after_covered = mgr.coverage_grid.count_states()["covered"]
+    assert after_covered == before_covered
+
+    # Kiểm tra dải quét tuần tra ping-pong nằm gọn trong [-60°, +60°]
+    pan_cmds = []
+    for k in range(12):
+        t = 3.3 + k * 0.7
+        mgr.set_sim_time(t)
+        mgr._step_patrol_pan_sweep(t)
+        pan_cmds.append(round(math.degrees(mgr.pan_cmd_pub.history[-1].data), 2))
+    assert all(-60.01 <= d <= 60.01 for d in pan_cmds)
+    for i in range(1, len(pan_cmds)):
+        assert abs(pan_cmds[i] - pan_cmds[i - 1]) <= 30.01
+
+
+def test_mission_manager_stage2_locks_pan_zero_and_scan360_stationary() -> None:
+    """Kiểm chứng vào Stage 2 khóa pan 0° và POST_CAPTURE_360_SCAN không xoay thân tàu."""
+    mgr = _MissionManagerHarness(
+        parameter_overrides={"load_existing_heatmap": False}
+    )
+    mgr.set_sim_time(1.0)
+    mgr._odom_cb(_odom_at(2.0, 0.0))
+    mgr._tick()
+    mgr.set_sim_time(2.6)
+    mgr._tick()  # -> PHASE1_CSTAR
+
+    # Bơm 1 mảnh rác hợp lệ qua /usv/env_state (cần tối thiểu min_hits=2)
+    mount = MountPoseState(pan_angle_rad=0.0, is_pan_moving=False)
+    mgr._mount_cb(mount)
+    trash = DetectedObject(
+        class_id=DetectedObject.CLASS_TRASH,
+        track_id=11,
+        x_m=2.5,
+        y_m=0.0,
+        width_plane_m=0.10,
+        range_valid=True,
+        size_valid=True,
+    )
+    for ts in (2.7, 2.8):
+        mgr.set_sim_time(ts)
+        env = EnvironmentState()
+        env.header.stamp = BuiltinTime(sec=int(ts), nanosec=int((ts % 1.0) * 1e9))
+        env.objects = [trash]
+        mgr._env_cb(env)
+
+    mgr.set_sim_time(2.9)
+    mgr._tick()
+    assert mgr.state == STATE_STAGE2_COLLECT
+
+    mgr._tick()
+    assert math.isclose(mgr.pan_cmd_pub.history[-1].data, 0.0, abs_tol=1e-6)
+
+    # Vào POST_CAPTURE_360_SCAN -> đứng yên (vx=0, wz=0), không xoay thân tàu bù đuôi
+    mgr._start_scan_360()
+    assert mgr.state == STATE_SCAN_360
+    mgr._goal_in_flight = False
+    for k in range(25):
+        t = 2.0 + k * 0.5
+        mgr.set_sim_time(t)
+        mgr._tick_scan_360(t)
+        if mgr.state != STATE_SCAN_360:
+            break
+    for tw in mgr.cmd_vel_pub.history:
+        assert tw.linear.x == 0.0 and tw.angular.z == 0.0

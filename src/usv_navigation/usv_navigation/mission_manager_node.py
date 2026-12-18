@@ -260,6 +260,10 @@ from usv_navigation.mission_utils import (
     transform_point_2d,
     yaw_from_quaternion,
 )
+from usv_navigation.mission_viz import (
+    build_coverage_occupancy_grid,
+    build_mission_markers,
+)
 from usv_navigation.trash_registry import (
     HotspotCell,
     TRASH_COLLECTED,
@@ -278,183 +282,6 @@ STATE_STAGE2_COLLECT = "IACO_STAGE2_COLLECT"
 STATE_SCAN_360 = "POST_CAPTURE_360_SCAN"
 STATE_PHASE2_STAGE1 = "PHASE2_IACO_STAGE1_PATROL"
 STATE_EMERGENCY = "EMERGENCY_STOP"
-
-
-# ============================================================================
-# Harness Node nhẹ phục vụ kiểm thử đơn vị (không cần khởi chạy ROS 2 DDS)
-# ============================================================================
-
-
-@dataclass
-class _StubParam:
-    value: Any
-
-
-class _StubTimeNow:
-    def __init__(self, sec_float: float) -> None:
-        self.nanoseconds = int(round(float(sec_float) * 1.0e9))
-
-    def to_msg(self) -> BuiltinTime:
-        total_ns = max(0, self.nanoseconds)
-        return BuiltinTime(
-            sec=int(total_ns // 1_000_000_000),
-            nanosec=int(total_ns % 1_000_000_000),
-        )
-
-
-class _StubClock:
-    def __init__(self) -> None:
-        self.sec: float = 0.0
-
-    def now(self) -> _StubTimeNow:
-        return _StubTimeNow(self.sec)
-
-
-class _StubLogger:
-    def __init__(self) -> None:
-        self.messages: List[Tuple[str, str]] = []
-
-    def info(self, msg: str) -> None:
-        self.messages.append(("INFO", str(msg)))
-
-    def warn(self, msg: str) -> None:
-        self.messages.append(("WARN", str(msg)))
-
-    def error(self, msg: str) -> None:
-        self.messages.append(("ERROR", str(msg)))
-
-
-class _StubPublisher:
-    def __init__(self, msg_type: Any, topic: str) -> None:
-        self.msg_type = msg_type
-        self.topic = topic
-        self.history: List[Any] = []
-
-    def publish(self, msg: Any) -> None:
-        self.history.append(msg)
-
-
-class _StubFuture:
-    def __init__(self) -> None:
-        self._done: bool = False
-        self._result: Any = None
-        self._exc: Optional[BaseException] = None
-        self._callbacks: List[Callable[["_StubFuture"], None]] = []
-
-    def add_done_callback(self, cb: Callable[["_StubFuture"], None]) -> None:
-        if self._done:
-            cb(self)
-        else:
-            self._callbacks.append(cb)
-
-    def set_result(self, res: Any) -> None:
-        self._result = res
-        self._done = True
-        cbs = list(self._callbacks)
-        self._callbacks.clear()
-        for cb in cbs:
-            cb(self)
-
-    def set_exception(self, exc: BaseException) -> None:
-        self._exc = exc
-        self._done = True
-        cbs = list(self._callbacks)
-        self._callbacks.clear()
-        for cb in cbs:
-            cb(self)
-
-    def result(self) -> Any:
-        if self._exc is not None:
-            raise self._exc
-        return self._result
-
-
-class _StubGoalHandle:
-    def __init__(self, accepted: bool = True) -> None:
-        self.accepted: bool = accepted
-        self.cancel_count: int = 0
-        self.result_future: _StubFuture = _StubFuture()
-
-    def get_result_async(self) -> _StubFuture:
-        return self.result_future
-
-    def cancel_goal_async(self) -> _StubFuture:
-        self.cancel_count += 1
-        fut = _StubFuture()
-        fut.set_result(True)
-        return fut
-
-
-class _StubActionClient:
-    def __init__(self) -> None:
-        self.ready: bool = True
-        self.sent_goals: List[Tuple[Any, _StubFuture]] = []
-        self.auto_accept: bool = True
-        self.handles: List[_StubGoalHandle] = []
-
-    def server_is_ready(self) -> bool:
-        return self.ready
-
-    def send_goal_async(self, goal_msg: Any) -> _StubFuture:
-        fut = _StubFuture()
-        self.sent_goals.append((goal_msg, fut))
-        if self.auto_accept:
-            handle = _StubGoalHandle(accepted=True)
-            self.handles.append(handle)
-            fut.set_result(handle)
-        return fut
-
-
-class StubRosNodeBase:
-    """Lớp nền giả lập giao diện `rclpy.node.Node` cho unit test tất định."""
-
-    def __init__(
-        self,
-        node_name: str = "mission_manager",
-        parameter_overrides: Optional[Dict[str, Any]] = None,
-    ) -> None:
-        self._node_name = node_name
-        self._param_overrides: Dict[str, Any] = dict(parameter_overrides or {})
-        self._params: Dict[str, _StubParam] = {}
-        self._clock = _StubClock()
-        self._logger = _StubLogger()
-        self.publishers_by_topic: Dict[str, _StubPublisher] = {}
-        self.subscriptions_by_topic: Dict[str, Callable[[Any], None]] = {}
-        self.timers: List[Tuple[float, Callable[[], None]]] = []
-
-    def declare_parameter(self, name: str, default_value: Any) -> _StubParam:
-        val = self._param_overrides.get(name, default_value)
-        p = _StubParam(val)
-        self._params[name] = p
-        return p
-
-    def get_parameter(self, name: str) -> _StubParam:
-        return self._params[name]
-
-    def create_publisher(self, msg_type: Any, topic: str, _qos: Any) -> _StubPublisher:
-        pub = _StubPublisher(msg_type, topic)
-        self.publishers_by_topic[topic] = pub
-        return pub
-
-    def create_subscription(
-        self, _msg_type: Any, topic: str, callback: Callable[[Any], None], _qos: Any
-    ) -> Callable[[Any], None]:
-        self.subscriptions_by_topic[topic] = callback
-        return callback
-
-    def create_timer(self, period_sec: float, callback: Callable[[], None]) -> Tuple[float, Any]:
-        entry = (float(period_sec), callback)
-        self.timers.append(entry)
-        return entry
-
-    def get_clock(self) -> _StubClock:
-        return self._clock
-
-    def get_logger(self) -> _StubLogger:
-        return self._logger
-
-    def set_sim_time(self, sec: float) -> None:
-        self._clock.sec = float(sec)
 
 
 # ============================================================================
@@ -492,8 +319,10 @@ class _MissionManagerCoreMixin:
 
         # --- Tham số camera servo & quét 360° dừng ổn định thật sự (Nhánh 4) ---
         self.declare_parameter("camera_x_mount_m", 0.14)
-        self.declare_parameter("max_pan_deg", 135.0)
-        self.declare_parameter("sweep_step_deg", 45.0)
+        self.declare_parameter("max_pan_deg", 85.0)
+        self.declare_parameter("patrol_pan_max_deg", 60.0)
+        self.declare_parameter("patrol_sweep_step_deg", 30.0)
+        self.declare_parameter("sweep_step_deg", 42.5)
         self.declare_parameter("patrol_sweep_dwell_sec", 0.6)
         self.declare_parameter("scan360_dwell_sec", 0.40)
         self.declare_parameter("scan360_radius_m", 4.0)
@@ -532,6 +361,12 @@ class _MissionManagerCoreMixin:
 
         self.cam_x_mount = float(self.get_parameter("camera_x_mount_m").value)
         self.max_pan_rad = math.radians(float(self.get_parameter("max_pan_deg").value))
+        self.patrol_pan_max_rad = math.radians(
+            float(self.get_parameter("patrol_pan_max_deg").value)
+        )
+        self.patrol_sweep_step_rad = math.radians(
+            float(self.get_parameter("patrol_sweep_step_deg").value)
+        )
         self.sweep_step_rad = math.radians(float(self.get_parameter("sweep_step_deg").value))
         self.patrol_dwell_sec = float(self.get_parameter("patrol_sweep_dwell_sec").value)
         self.scan360_dwell_sec = float(self.get_parameter("scan360_dwell_sec").value)
@@ -632,9 +467,11 @@ class _MissionManagerCoreMixin:
         self._active_target_sent_xy: Optional[Tuple[float, float]] = None
         self._retry_counts: Dict[int, int] = {}
 
-        # Quét cổ servo tuần tra & quét 360° dừng ổn định thật sự
+        # Quét cổ servo tuần tra (ping-pong ±60°) & quét gom rác (±85° dừng ổn định)
+        self._patrol_sweep_angles: List[float] = self._build_patrol_sweep_angles()
+        self._patrol_sweep_idx: int = len(self._patrol_sweep_angles) // 2
+        self._patrol_sweep_dir: int = 1
         self._sweep_angles: List[float] = self._build_sweep_angles()
-        self._patrol_sweep_idx: int = len(self._sweep_angles) // 2
         self._last_patrol_pan_switch_sec: float = 0.0
 
         self._scan360_start_sec: float = 0.0
@@ -642,9 +479,6 @@ class _MissionManagerCoreMixin:
         self._scan360_step_enter_sec: float = 0.0
         self._scan360_step_cmd_sec: float = 0.0
         self._scan360_settled_since_sec: Optional[float] = None
-        self._scan360_tail_yaw_target: Optional[float] = None
-        self._scan360_tail_settled_since_sec: Optional[float] = None
-        self._scan360_tail_align_enter_sec: Optional[float] = None
         self._scan360_recheck_count: int = 0
         self._max_scan360_rechecks: int = 2
 
@@ -754,13 +588,29 @@ class _MissionManagerCoreMixin:
             float(self.get_parameter("mission_y_max").value),
         )
 
+    def _build_patrol_sweep_angles(self) -> List[float]:
+        """Tạo dải góc ping-pong chạy luồng `[-60°, -30°, 0°, +30°, +60°]`."""
+        lim = min(self.max_pan_rad, abs(self.patrol_pan_max_rad))
+        step = max(math.radians(15.0), abs(self.patrol_sweep_step_rad))
+        angles: List[float] = []
+        a = -lim
+        while a <= lim + 1.0e-6:
+            angles.append(round(min(lim, max(-lim, a)), 5))
+            a += step
+        if angles and abs(angles[-1] - lim) > 1.0e-3:
+            angles.append(round(lim, 5))
+        return angles if angles else [0.0]
+
     def _build_sweep_angles(self) -> List[float]:
+        """Tạo dải góc quét gom rác hết biên cổ xoay `[-85°, ..., +85°]`."""
         step = max(math.radians(20.0), self.sweep_step_rad)
         angles: List[float] = []
         a = -self.max_pan_rad
         while a <= self.max_pan_rad + 1.0e-6:
-            angles.append(round(a, 5))
+            angles.append(round(min(self.max_pan_rad, max(-self.max_pan_rad, a)), 5))
             a += step
+        if angles and abs(angles[-1] - self.max_pan_rad) > 1.0e-3:
+            angles.append(round(self.max_pan_rad, 5))
         if not angles:
             angles = [0.0]
         return angles
@@ -1246,8 +1096,17 @@ class _MissionManagerCoreMixin:
 
     def _step_patrol_pan_sweep(self, now_sec: float) -> None:
         if now_sec - self._last_patrol_pan_switch_sec >= self.patrol_dwell_sec:
-            self._patrol_sweep_idx = (self._patrol_sweep_idx + 1) % len(self._sweep_angles)
-            self._publish_pan_cmd(self._sweep_angles[self._patrol_sweep_idx])
+            n = len(self._patrol_sweep_angles)
+            if n > 1:
+                nxt = self._patrol_sweep_idx + self._patrol_sweep_dir
+                if nxt >= n:
+                    self._patrol_sweep_dir = -1
+                    nxt = n - 2
+                elif nxt < 0:
+                    self._patrol_sweep_dir = 1
+                    nxt = 1
+                self._patrol_sweep_idx = max(0, min(n - 1, nxt))
+            self._publish_pan_cmd(self._patrol_sweep_angles[self._patrol_sweep_idx])
             self._last_patrol_pan_switch_sec = now_sec
 
     def _tick_phase1_cstar(self) -> None:
@@ -1260,7 +1119,13 @@ class _MissionManagerCoreMixin:
             return
 
         assert self.robot_pose is not None
-        step_res = self.cstar.next_leg(max_leg_cells=self.cstar_leg_cells)
+        cur_cell = self.cstar.find_nearest_free_cell((self.robot_pose[0], self.robot_pose[1]))
+        if cur_cell is not None and not self.cstar.grid.is_blocked(cur_cell):
+            self.cstar.current_cell = cur_cell
+        step_res = self.cstar.next_leg(
+            max_leg_cells=self.cstar_leg_cells,
+            auto_advance=False,
+        )
         if step_res.action == ACTION_COMPLETE:
             self._enter_phase2_stage1()
             return
@@ -1371,10 +1236,8 @@ class _MissionManagerCoreMixin:
         self._active_target_sent_xy = chosen_xy
         self._publish_target_trash_lock(chosen_xy[0], chosen_xy[1])
 
-        bearing = math.atan2(
-            chosen_xy[1] - self.robot_pose[1], chosen_xy[0] - self.robot_pose[0]
-        )
-        self._publish_pan_cmd(wrap_to_pi(bearing - self.robot_pose[2]))
+        # Khóa cứng cổ xoay về 0° nhìn thẳng mũi tàu trong suốt pha tiếp cận / vớt rác
+        self._publish_pan_cmd(0.0)
 
         gx, gy, gyaw = approach_goal_pose(
             (self.robot_pose[0], self.robot_pose[1]),
@@ -1397,9 +1260,6 @@ class _MissionManagerCoreMixin:
         self._scan360_step_enter_sec = now_sec
         self._scan360_step_cmd_sec = now_sec
         self._scan360_settled_since_sec = None
-        self._scan360_tail_yaw_target = None
-        self._scan360_tail_settled_since_sec = None
-        self._scan360_tail_align_enter_sec = None
         self._publish_pan_cmd(self._sweep_angles[0])
         self.state = STATE_SCAN_360
         self.get_logger().info(
@@ -1452,52 +1312,7 @@ class _MissionManagerCoreMixin:
                     self._publish_pan_cmd(self._sweep_angles[self._scan360_step_idx])
             return
 
-        # Giai đoạn B: Nếu hành trình servo < 148° (VD ±135° phủ 336°), nhích nhẹ mũi tàu 30°
-        # tại chỗ (v = 0), sau đó DỪNG ĐỨNG YÊN đủ scan360_dwell_sec để camera chụp sạch khe mù đuôi tàu!
-        if self.max_pan_rad < math.radians(148.0):
-            if self._scan360_tail_yaw_target is None:
-                self._scan360_tail_yaw_target = wrap_to_pi(
-                    self.robot_pose[2] + math.radians(45.0)
-                )
-                self._scan360_tail_settled_since_sec = None
-                self._scan360_tail_align_enter_sec = None
-                self._publish_pan_cmd(self.max_pan_rad)
-
-            yaw_err = wrap_to_pi(self._scan360_tail_yaw_target - self.robot_pose[2])
-            if abs(yaw_err) > math.radians(5.0):
-                self._scan360_tail_settled_since_sec = None
-                self._scan360_tail_align_enter_sec = None
-                phi_bound = math.radians(18.0)
-                sat = max(-1.0, min(1.0, yaw_err / phi_bound))
-                cmd = Twist()
-                cmd.linear.x = 0.0
-                cmd.angular.z = 0.45 * sat
-                self.cmd_vel_pub.publish(cmd)
-                return
-
-            # Đã xoay vào ngưỡng <= 5°: phát Twist(0, 0) và giữ đứng yên đủ scan360_dwell_sec
-            self._publish_stop_twist()
-            self._publish_pan_cmd(self.max_pan_rad)
-            if self._scan360_tail_align_enter_sec is None:
-                self._scan360_tail_align_enter_sec = now_sec
-            if not self.is_pan_moving:
-                if self._scan360_tail_settled_since_sec is None:
-                    self._scan360_tail_settled_since_sec = now_sec
-            else:
-                self._scan360_tail_settled_since_sec = None
-
-            tail_dwell_done = (
-                self._scan360_tail_settled_since_sec is not None
-                and (now_sec - self._scan360_tail_settled_since_sec)
-                >= self.scan360_dwell_sec
-            )
-            tail_timed_out = (
-                now_sec - self._scan360_tail_align_enter_sec
-            ) >= self.scan360_step_max_wait_sec
-            if not (tail_dwell_done or tail_timed_out):
-                return
-
-        # Kết thúc quét đủ 360°: dừng hẳn xoay, trả servo về 0° và đối soát Sổ 1
+        # Kết thúc quét cổ camera tại chỗ (không xoay thân tàu bù đuôi): trả servo về 0° và đối soát Sổ 1
         self._publish_stop_twist()
         self._publish_pan_cmd(0.0)
         self.trash_registry.reconcile_after_360_scan(
@@ -1612,114 +1427,22 @@ class _MissionManagerCoreMixin:
     # -------------------- Hiển thị trực quan lên RViz2 --------------------
 
     def _publish_visualizations(self) -> None:
-        # 1. Xuất lưới CoverageGrid dưới dạng OccupancyGrid (-1: chưa quét, 0: đã quét, 100: chặn)
-        grid_msg = OccupancyGrid()
-        grid_msg.header.stamp = self.get_clock().now().to_msg()
-        grid_msg.header.frame_id = "map"
-        grid_msg.info.resolution = float(self.coverage_grid.cell_size)
-        grid_msg.info.width = self.coverage_grid.width
-        grid_msg.info.height = self.coverage_grid.height
-        grid_msg.info.origin.position.x = float(self.coverage_grid.origin_x)
-        grid_msg.info.origin.position.y = float(self.coverage_grid.origin_y)
-        grid_msg.info.origin.orientation.w = 1.0
-
-        flat: List[int] = []
-        for row in self.coverage_grid.cells:
-            for val in row:
-                if val == CELL_BLOCKED:
-                    flat.append(100)
-                elif val == CELL_COVERED:
-                    flat.append(0)
-                else:
-                    flat.append(45)
-        grid_msg.data = flat
-        self.grid_pub.publish(grid_msg)
-
-        # 2. Xuất MarkerArray cho rác thực thời (Sổ 1) và điểm nóng tần suất W_j (Sổ 2)
-        markers = MarkerArray()
-        clear_m = Marker()
-        clear_m.action = Marker.DELETEALL
-        markers.markers.append(clear_m)
-
         stamp = self.get_clock().now().to_msg()
-        m_id = 1
-        for rec in self.trash_registry.records.values():
-            if rec.state not in (TRASH_PENDING, TRASH_TARGETED):
-                continue
-            mk = Marker()
-            mk.header.stamp = stamp
-            mk.header.frame_id = "map"
-            mk.ns = "active_trash"
-            mk.id = m_id
-            m_id += 1
-            mk.type = Marker.SPHERE
-            mk.action = Marker.ADD
-            mk.pose.position.x = rec.x_map
-            mk.pose.position.y = rec.y_map
-            mk.pose.position.z = 0.12
-            mk.pose.orientation.w = 1.0
-            mk.scale.x = 0.22
-            mk.scale.y = 0.22
-            mk.scale.z = 0.22
-            if rec.state == TRASH_TARGETED:
-                mk.color = ColorRGBA(r=1.0, g=0.85, b=0.1, a=0.95)
-            else:
-                mk.color = ColorRGBA(r=0.15, g=0.95, b=0.30, a=0.90)
-            markers.markers.append(mk)
-
-        for hs in self.heatmap.get_hotspots(min_frequency=1):
-            mk = Marker()
-            mk.header.stamp = stamp
-            mk.header.frame_id = "map"
-            mk.ns = "trash_hotspots"
-            mk.id = m_id
-            m_id += 1
-            mk.type = Marker.CYLINDER
-            mk.action = Marker.ADD
-            height = min(1.5, 0.15 * hs.frequency_w)
-            mk.pose.position.x = hs.hotspot_x
-            mk.pose.position.y = hs.hotspot_y
-            mk.pose.position.z = 0.5 * height
-            mk.pose.orientation.w = 1.0
-            mk.scale.x = 0.35
-            mk.scale.y = 0.35
-            mk.scale.z = height
-            mk.color = ColorRGBA(r=1.0, g=0.35, b=0.10, a=0.55)
-            markers.markers.append(mk)
-
-        if len(self._stage1_waypoints) >= 2:
-            line = Marker()
-            line.header.stamp = stamp
-            line.header.frame_id = "map"
-            line.ns = "stage1_tour"
-            line.id = m_id
-            line.type = Marker.LINE_STRIP
-            line.action = Marker.ADD
-            line.pose.orientation.w = 1.0
-            line.scale.x = 0.04
-            line.color = ColorRGBA(r=1.0, g=0.55, b=0.0, a=0.85)
-            for wx, wy in [*self._stage1_waypoints, self._stage1_waypoints[0]]:
-                line.points.append(Point(x=wx, y=wy, z=0.05))
-            markers.markers.append(line)
-
-        self.marker_pub.publish(markers)
-
-
-class TestableMissionManager(_MissionManagerCoreMixin, StubRosNodeBase):
-    """Phiên bản kiểm thử tất định dùng chung 100% logic của `MissionManagerNode`."""
-
-    def __init__(
-        self,
-        parameter_overrides: Optional[Dict[str, Any]] = None,
-        action_client: Optional[_StubActionClient] = None,
-    ) -> None:
-        StubRosNodeBase.__init__(
-            self,
-            node_name="mission_manager",
-            parameter_overrides=parameter_overrides,
+        self.grid_pub.publish(
+            build_coverage_occupancy_grid(self.coverage_grid, stamp, OccupancyGrid)
         )
-        client = action_client if action_client is not None else _StubActionClient()
-        self._init_mission_manager(action_client=client)
+        self.marker_pub.publish(
+            build_mission_markers(
+                trash_records=list(self.trash_registry.records.values()),
+                hotspots=self.heatmap.get_hotspots(min_frequency=1),
+                stage1_waypoints=self._stage1_waypoints,
+                stamp=stamp,
+                marker_array_cls=MarkerArray,
+                marker_cls=Marker,
+                color_cls=ColorRGBA,
+                point_cls=Point,
+            )
+        )
 
 
 class MissionManagerNode(_MissionManagerCoreMixin, Node):  # type: ignore[misc]
@@ -1727,7 +1450,7 @@ class MissionManagerNode(_MissionManagerCoreMixin, Node):  # type: ignore[misc]
 
     def __init__(self) -> None:
         if not RCLPY_AVAILABLE:
-            raise RuntimeError("rclpy không khả dụng; dùng TestableMissionManager cho pytest thuần.")
+            raise RuntimeError("rclpy không khả dụng.")
         super().__init__("mission_manager")
         self._init_mission_manager()
 

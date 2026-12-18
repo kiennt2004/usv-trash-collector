@@ -19,8 +19,6 @@
   <depend>usv_interfaces</depend>
   <depend>visualization_msgs</depend>
 
-  <exec_depend>mavros</exec_depend>
-  <exec_depend>mavros_msgs</exec_depend>
   <exec_depend>python3-serial</exec_depend>
   <exec_depend>usv_gazebo_sim</exec_depend>
   <exec_depend>navigation2</exec_depend>

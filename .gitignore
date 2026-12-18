@@ -1,0 +1,16 @@
+# ROS 2 colcon build artifacts
+build/
+install/
+log/
+
+# Python caches & tests
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# ROS 2 bags & temporary logs
+bags/
+*.db3
+*.mcap
+*.log

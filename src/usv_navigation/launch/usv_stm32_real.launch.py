@@ -1,0 +1,213 @@
+import os
+from pathlib import Path
+
+try:
+    from ament_index_python.packages import (
+        PackageNotFoundError,
+        get_package_share_directory,
+    )
+except ImportError:  # pragma: no cover
+    PackageNotFoundError = Exception  # type: ignore[assignment,misc]
+    get_package_share_directory = None  # type: ignore[assignment]
+
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.conditions import IfCondition
+from launch.substitutions import LaunchConfiguration, PythonExpression
+from launch_ros.actions import Node
+
+
+def _resolve_nav_share() -> str:
+    if get_package_share_directory is not None:
+        try:
+            return get_package_share_directory('usv_navigation')
+        except PackageNotFoundError:
+            pass
+    return str(Path(__file__).resolve().parent.parent)
+
+
+def generate_launch_description() -> LaunchDescription:
+    nav_share = _resolve_nav_share()
+    default_ekf = os.path.join(nav_share, 'config', 'ekf_usv_stm32.yaml')
+    default_nav2 = os.path.join(nav_share, 'config', 'nav2_params.yaml')
+
+    stm32_port = LaunchConfiguration('stm32_port')
+    stm32_baud = LaunchConfiguration('stm32_baud')
+    force_dry_run = LaunchConfiguration('force_dry_run')
+    enable_ekf = LaunchConfiguration('enable_ekf')
+    enable_gps = LaunchConfiguration('enable_gps')
+    enable_nav2 = LaunchConfiguration('enable_nav2')
+    enable_mission = LaunchConfiguration('enable_mission')
+    enable_camera_bridge = LaunchConfiguration('enable_camera_bridge')
+    controller_mode = LaunchConfiguration('controller_mode')
+    ekf_params_file = LaunchConfiguration('ekf_params_file')
+    params_file = LaunchConfiguration('params_file')
+
+    use_mppi = PythonExpression([
+        "'", enable_nav2, "'.lower() == 'true' and '", controller_mode, "' == 'mppi'",
+    ])
+    use_ilos_nav2 = PythonExpression([
+        "'", enable_nav2, "'.lower() == 'true' and '", controller_mode, "' == 'ilos_mrpp'",
+    ])
+    use_ilos = PythonExpression(["'", controller_mode, "' == 'ilos_mrpp'"])
+    use_ekf_gps = PythonExpression([
+        "'", enable_ekf, "'.lower() == 'true' and '", enable_gps, "'.lower() == 'true'",
+    ])
+
+    lifecycle_nodes = [
+        'controller_server',
+        'planner_server',
+        'behavior_server',
+        'bt_navigator',
+    ]
+
+    return LaunchDescription([
+        DeclareLaunchArgument('stm32_port', default_value='/dev/ttyAMA0'),
+        DeclareLaunchArgument('stm32_baud', default_value='921600'),
+        DeclareLaunchArgument('force_dry_run', default_value='false'),
+        DeclareLaunchArgument('enable_ekf', default_value='true'),
+        DeclareLaunchArgument('enable_gps', default_value='false'),
+        DeclareLaunchArgument('enable_nav2', default_value='true'),
+        DeclareLaunchArgument('enable_mission', default_value='true'),
+        DeclareLaunchArgument('enable_camera_bridge', default_value='true'),
+        DeclareLaunchArgument(
+            'controller_mode',
+            default_value='ilos_mrpp',
+            choices=['mppi', 'ilos_mrpp'],
+        ),
+        DeclareLaunchArgument('ekf_params_file', default_value=default_ekf),
+        DeclareLaunchArgument('params_file', default_value=default_nav2),
+
+        # 1. Cầu nối MAVLink 2 xuống STM32F407VET6 (Motor BTS7960 + IMU/La bàn + Relay + Servo)
+        Node(
+            package='usv_navigation',
+            executable='stm32_mavlink_bridge',
+            name='stm32_mavlink_bridge',
+            output='screen',
+            parameters=[{
+                'port': stm32_port,
+                'baud': stm32_baud,
+                'force_dry_run': force_dry_run,
+            }],
+        ),
+
+        # 2. Static TF map -> odom (khung tọa độ cục bộ khi chưa bật GPS toàn cục)
+        Node(
+            package='tf2_ros',
+            executable='static_transform_publisher',
+            name='map_to_odom_broadcaster',
+            arguments=[
+                '--x', '0', '--y', '0', '--z', '0',
+                '--roll', '0', '--pitch', '0', '--yaw', '0',
+                '--frame-id', 'map', '--child-frame-id', 'odom',
+            ],
+        ),
+
+        # 3. Hợp nhất định vị EKF (robot_localization) -> /odom & TF odom -> base_link
+        Node(
+            package='robot_localization',
+            executable='ekf_node',
+            name='ekf_filter_node',
+            output='screen',
+            parameters=[ekf_params_file],
+            remappings=[('odometry/filtered', '/odom')],
+            condition=IfCondition(enable_ekf),
+        ),
+        Node(
+            package='robot_localization',
+            executable='navsat_transform_node',
+            name='navsat_transform_node',
+            output='screen',
+            parameters=[ekf_params_file],
+            remappings=[
+                ('imu', '/usv/imu/data'),
+                ('gps/fix', '/gps/fix'),
+                ('odometry/filtered', '/odom'),
+            ],
+            condition=IfCondition(use_ekf_gps),
+        ),
+
+        # 4. Cầu nối tri nhận Camera AI (contour bờ/vật cản + bóng che + cổng đi lùi)
+        Node(
+            package='usv_navigation',
+            executable='camera_pan_bridge',
+            name='camera_pan_bridge',
+            output='screen',
+            parameters=[{'use_sim_time': False}],
+            condition=IfCondition(enable_camera_bridge),
+        ),
+
+        # 5. Nav2 Core Stack + Luật dẫn đường ILOS + MRPP
+        Node(
+            package='nav2_controller',
+            executable='controller_server',
+            name='controller_server',
+            output='screen',
+            parameters=[params_file, {'use_sim_time': False}],
+            condition=IfCondition(use_mppi),
+        ),
+        Node(
+            package='nav2_controller',
+            executable='controller_server',
+            name='controller_server',
+            output='screen',
+            parameters=[params_file, {'use_sim_time': False}],
+            remappings=[('cmd_vel', '/cmd_vel_mppi_unused')],
+            condition=IfCondition(use_ilos_nav2),
+        ),
+        Node(
+            package='usv_navigation',
+            executable='guidance_node',
+            name='guidance_node',
+            output='screen',
+            parameters=[{'use_sim_time': False, 'enabled': True, 'cmd_vel_topic': '/cmd_vel'}],
+            condition=IfCondition(use_ilos),
+        ),
+        Node(
+            package='nav2_planner',
+            executable='planner_server',
+            name='planner_server',
+            output='screen',
+            parameters=[params_file, {'use_sim_time': False}],
+            condition=IfCondition(enable_nav2),
+        ),
+        Node(
+            package='nav2_behaviors',
+            executable='behavior_server',
+            name='behavior_server',
+            output='screen',
+            parameters=[params_file, {'use_sim_time': False}],
+            condition=IfCondition(enable_nav2),
+        ),
+        Node(
+            package='nav2_bt_navigator',
+            executable='bt_navigator',
+            name='bt_navigator',
+            output='screen',
+            parameters=[params_file, {'use_sim_time': False}],
+            condition=IfCondition(enable_nav2),
+        ),
+        Node(
+            package='nav2_lifecycle_manager',
+            executable='lifecycle_manager',
+            name='lifecycle_manager_navigation',
+            output='screen',
+            parameters=[
+                {'use_sim_time': False},
+                {'autostart': True},
+                {'bond_timeout': 15.0},
+                {'node_names': lifecycle_nodes},
+            ],
+            condition=IfCondition(enable_nav2),
+        ),
+
+        # 6. Điều phối nhiệm vụ tự hành (C* Coverage + IACO 2 tầng + Quét 360°)
+        Node(
+            package='usv_navigation',
+            executable='mission_manager',
+            name='mission_manager',
+            output='screen',
+            parameters=[{'use_sim_time': False}],
+            condition=IfCondition(enable_mission),
+        ),
+    ])

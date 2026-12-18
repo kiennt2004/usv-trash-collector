@@ -1,0 +1,880 @@
+<?xml version="1.0" ?>
+<sdf version="1.9">
+  <world name="canal_world">
+    <!-- ==================== 1. CẤU HÌNH VẬT LÝ & MÔI TRƯỜNG ==================== -->
+    <physics name="2ms" type="ignored">
+      <max_step_size>0.002</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>500</real_time_update_rate>
+    </physics>
+
+    <gravity>0 0 -9.81</gravity>
+
+    <!-- Tắt bóng đổ để chạy mượt trên WSLg + AMD Radeon iGPU -->
+    <scene>
+      <ambient>0.65 0.65 0.65 1.0</ambient>
+      <background>0.72 0.85 0.95 1.0</background>
+      <shadows>false</shadows>
+      <grid>false</grid>
+    </scene>
+
+    <!-- Các plugin lõi của Gazebo Harmonic -->
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+
+    <!-- Lực nổi phân tầng: nước ngọt (1000 kg/m^3) dưới z=0, không khí (1.204 kg/m^3) trên z=0 -->
+    <plugin filename="gz-sim-buoyancy-system" name="gz::sim::systems::Buoyancy">
+      <graded_buoyancy>
+        <default_density>1000.0</default_density>
+        <density_change>
+          <above_depth>0.0</above_depth>
+          <density>1.204</density>
+        </density_change>
+      </graded_buoyancy>
+    </plugin>
+
+    <!-- Nguồn sáng mặt trời (không đổ bóng) -->
+    <light type="directional" name="sun">
+      <cast_shadows>false</cast_shadows>
+      <pose>0 0 15 0 0 0</pose>
+      <diffuse>0.85 0.85 0.82 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.4 0.2 -0.9</direction>
+    </light>
+
+    <!-- ==================== 2. KHỐI A: LÒNG KÊNH MỞ RỘNG (40 x 10 m) ==================== -->
+    <model name="water_plane">
+      <static>true</static>
+      <pose>10 0 0 0 0 0</pose>
+      <link name="water_link">
+        <visual name="water_visual">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>42 12.0</size>
+            </plane>
+          </geometry>
+          <material>
+            <ambient>0.08 0.32 0.38 0.78</ambient>
+            <diffuse>0.10 0.42 0.48 0.78</diffuse>
+            <specular>0.3 0.3 0.3 0.78</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Bờ kênh bê tông: lòng kênh rộng 10.0 m (y từ -5.0 đến +5.0 m, x từ -10.0 đến +30.0 m) -->
+    <model name="canal_banks">
+      <static>true</static>
+      <pose>10 0 0 0 0 0</pose>
+      <link name="banks_link">
+        <!-- Đáy kênh -->
+        <collision name="bed_collision">
+          <pose>0 0 -0.85 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>42 12.0 0.10</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="bed_visual">
+          <pose>0 0 -0.85 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>42 12.0 0.10</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.22 0.20 0.16 1</ambient>
+            <diffuse>0.28 0.25 0.20 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Bờ trái (mép trong tại y = +5.0 m) -->
+        <collision name="left_bank_collision">
+          <pose>0 5.40 -0.10 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>42 0.80 1.40</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="left_bank_visual">
+          <pose>0 5.40 -0.10 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>42 0.80 1.40</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.45 0.46 0.44 1</ambient>
+            <diffuse>0.55 0.56 0.54 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Bờ phải (mép trong tại y = -5.0 m) -->
+        <collision name="right_bank_collision">
+          <pose>0 -5.40 -0.10 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>42 0.80 1.40</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="right_bank_visual">
+          <pose>0 -5.40 -0.10 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>42 0.80 1.40</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.45 0.46 0.44 1</ambient>
+            <diffuse>0.55 0.56 0.54 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Tường chắn phía sau (x = -10 m) -->
+        <collision name="back_wall_collision">
+          <pose>-20.5 0 -0.10 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.0 11.6 1.40</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="back_wall_visual">
+          <pose>-20.5 0 -0.10 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.0 11.6 1.40</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.45 0.46 0.44 1</ambient>
+            <diffuse>0.55 0.56 0.54 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Tường chắn phía trước (x = +30 m) -->
+        <collision name="front_wall_collision">
+          <pose>20.5 0 -0.10 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.0 11.6 1.40</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="front_wall_visual">
+          <pose>20.5 0 -0.10 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.0 11.6 1.40</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.45 0.46 0.44 1</ambient>
+            <diffuse>0.55 0.56 0.54 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ==================== 3. KHỐI B1: 6 VẬT CẢN TĨNH (CÓ VA CHẠM) ==================== -->
+    <model name="obstacle_101">
+      <static>true</static>
+      <pose>4.5 1.50 0.0 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <pose>0 0 0.15 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.45</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <pose>0 0 0.15 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.45</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.80 0.15 0.10 1</ambient>
+            <diffuse>0.90 0.20 0.15 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="obstacle_102">
+      <static>true</static>
+      <pose>8.0 -1.80 0.0 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <pose>0 0 0.15 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.35</radius>
+              <length>0.50</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <pose>0 0 0.15 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.35</radius>
+              <length>0.50</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.80 0.15 0.10 1</ambient>
+            <diffuse>0.90 0.20 0.15 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="obstacle_103">
+      <static>true</static>
+      <pose>8.0 0.20 0.0 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <pose>0 0 0.15 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.30</radius>
+              <length>0.50</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <pose>0 0 0.15 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.30</radius>
+              <length>0.50</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.80 0.15 0.10 1</ambient>
+            <diffuse>0.90 0.20 0.15 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="obstacle_104">
+      <static>true</static>
+      <pose>11.5 2.20 0.0 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <pose>0 0 0.18 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.30</radius>
+              <length>0.55</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <pose>0 0 0.18 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.30</radius>
+              <length>0.55</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.38 0.24 0.12 1</ambient>
+            <diffuse>0.48 0.32 0.16 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="obstacle_105">
+      <static>true</static>
+      <pose>13.0 -2.50 0.0 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <pose>0 0 0.18 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.55</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <pose>0 0 0.18 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.55</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.38 0.24 0.12 1</ambient>
+            <diffuse>0.48 0.32 0.16 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="obstacle_106">
+      <static>true</static>
+      <pose>15.0 0.50 0.0 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <pose>0 0 0.18 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.35</radius>
+              <length>0.55</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <pose>0 0 0.18 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.35</radius>
+              <length>0.55</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.38 0.24 0.12 1</ambient>
+            <diffuse>0.48 0.32 0.16 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ==================== 4. KHỐI B2: 12 MẢNH RÁC NỔI (4 CỤM, CHỈ VISUAL) ==================== -->
+    <!-- Cụm 1 (Bờ phải, đoạn đầu kênh) -->
+    <model name="trash_1">
+      <static>true</static>
+      <pose>2.80 -1.60 0.03 0 0 0.3</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.14 0.08 0.06</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.15 0.75 0.25 1</ambient>
+            <diffuse>0.20 0.85 0.30 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="trash_2">
+      <static>true</static>
+      <pose>3.35 -2.20 0.03 0 0 -0.4</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.12 0.08 0.06</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.90 0.90 0.88 1</ambient>
+            <diffuse>0.95 0.95 0.92 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="trash_3">
+      <static>true</static>
+      <pose>3.70 -1.30 0.03 0 0 0.7</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.16 0.10 0.06</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.15 0.75 0.25 1</ambient>
+            <diffuse>0.20 0.85 0.30 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Cụm 2 (Bờ trái, sau phao obstacle_101) -->
+    <model name="trash_4">
+      <static>true</static>
+      <pose>5.80 2.10 0.03 0 0 0.2</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.15 0.10 0.06</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.90 0.90 0.88 1</ambient>
+            <diffuse>0.95 0.95 0.92 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="trash_5">
+      <static>true</static>
+      <pose>6.30 1.40 0.03 0 0 -0.5</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.13 0.08 0.06</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.15 0.75 0.25 1</ambient>
+            <diffuse>0.20 0.85 0.30 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="trash_6">
+      <static>true</static>
+      <pose>6.60 2.80 0.03 0 0 0.1</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.14 0.09 0.06</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.90 0.90 0.88 1</ambient>
+            <diffuse>0.95 0.95 0.92 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Cụm 3 (Bờ phải, sau khe hẹp 102-103) -->
+    <model name="trash_7">
+      <static>true</static>
+      <pose>9.80 -1.10 0.03 0 0 -0.2</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.16 0.11 0.07</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.90 0.90 0.88 1</ambient>
+            <diffuse>0.95 0.95 0.92 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="trash_8">
+      <static>true</static>
+      <pose>10.30 -2.40 0.03 0 0 0.6</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.14 0.08 0.06</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.15 0.75 0.25 1</ambient>
+            <diffuse>0.20 0.85 0.30 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="trash_9">
+      <static>true</static>
+      <pose>10.60 -0.40 0.03 0 0 -0.3</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.13 0.08 0.06</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.15 0.75 0.25 1</ambient>
+            <diffuse>0.20 0.85 0.30 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Cụm 4 (Cuối kênh, rải 2 bên) -->
+    <model name="trash_10">
+      <static>true</static>
+      <pose>13.50 2.60 0.03 0 0 0.4</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.16 0.10 0.06</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.90 0.90 0.88 1</ambient>
+            <diffuse>0.95 0.95 0.92 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="trash_11">
+      <static>true</static>
+      <pose>14.20 1.60 0.03 0 0 -0.6</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.14 0.09 0.06</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.15 0.75 0.25 1</ambient>
+            <diffuse>0.20 0.85 0.30 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="trash_12">
+      <static>true</static>
+      <pose>16.20 -1.40 0.03 0 0 0.2</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.15 0.10 0.06</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.90 0.90 0.88 1</ambient>
+            <diffuse>0.95 0.95 0.92 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ==================== 5. KHỐI C: MÔ HÌNH TÀU USV (0.55 x 0.32 x 0.20 m, 2.65 kg) ==================== -->
+    <model name="usv">
+      <pose>0 0 0.0 0 0 0</pose>
+
+      <link name="base_link">
+        <inertial>
+          <!-- Cân bằng trọng tâm chính xác: 2.59*0.0066 + 0.06*(-0.285) = 0.000 m; đồng trục z = -0.028 m -->
+          <pose>0.0066 0 -0.028 0 0 0</pose>
+          <mass>2.59</mass>
+          <inertia>
+            <ixx>0.0307</ixx>
+            <ixy>0.0</ixy>
+            <ixz>0.0</ixz>
+            <iyy>0.0739</iyy>
+            <iyz>0.0</iyz>
+            <izz>0.0874</izz>
+          </inertia>
+        </inertial>
+
+        <!-- Phao trái chia 3 đoạn (mũi - giữa - đuôi) để mớn nước sâu 4.5 cm và chống chúi mũi -->
+        <collision name="left_pontoon_bow_collision">
+          <pose>0.18 0.11 0.015 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.18 0.055 0.12</size>
+            </box>
+          </geometry>
+        </collision>
+
+        <collision name="left_pontoon_mid_collision">
+          <pose>0.0 0.11 0.015 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.18 0.055 0.12</size>
+            </box>
+          </geometry>
+        </collision>
+
+        <collision name="left_pontoon_stern_collision">
+          <pose>-0.18 0.11 0.015 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.18 0.055 0.12</size>
+            </box>
+          </geometry>
+        </collision>
+
+        <!-- Phao phải chia 3 đoạn (mũi - giữa - đuôi) -->
+        <collision name="right_pontoon_bow_collision">
+          <pose>0.18 -0.11 0.015 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.18 0.055 0.12</size>
+            </box>
+          </geometry>
+        </collision>
+
+        <collision name="right_pontoon_mid_collision">
+          <pose>0.0 -0.11 0.015 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.18 0.055 0.12</size>
+            </box>
+          </geometry>
+        </collision>
+
+        <collision name="right_pontoon_stern_collision">
+          <pose>-0.18 -0.11 0.015 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.18 0.055 0.12</size>
+            </box>
+          </geometry>
+        </collision>
+
+        <!-- Va chạm boong trên (nằm hoàn toàn trên mặt nước z = +0.075..+0.155 m) -->
+        <collision name="upper_deck_collision">
+          <pose>-0.02 0 0.115 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.40 0.26 0.08</size>
+            </box>
+          </geometry>
+        </collision>
+
+        <!-- Hình hiển thị phao trái -->
+        <visual name="left_pontoon_visual">
+          <pose>0 0.11 0.015 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.55 0.10 0.12</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.92 0.45 0.05 1</ambient>
+            <diffuse>0.98 0.52 0.08 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Hình hiển thị phao phải -->
+        <visual name="right_pontoon_visual">
+          <pose>0 -0.11 0.015 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.55 0.10 0.12</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.92 0.45 0.05 1</ambient>
+            <diffuse>0.98 0.52 0.08 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Khoang điện tử trung tâm -->
+        <visual name="center_deck_visual">
+          <pose>-0.03 0 0.095 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.38 0.28 0.07</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.18 0.20 0.24 1</ambient>
+            <diffuse>0.24 0.27 0.32 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Rổ thu gom rác phía mũi (+X) -->
+        <visual name="trash_basket_visual">
+          <pose>0.20 0 0.02 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.14 0.12 0.06</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.20 0.65 0.85 0.7</ambient>
+            <diffuse>0.25 0.75 0.95 0.7</diffuse>
+          </material>
+        </visual>
+
+        <!-- Cụm Camera + Servo Pan phía mũi (z = 0.143 m) -->
+        <visual name="camera_turret_visual">
+          <pose>0.14 0 0.143 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.025</radius>
+              <length>0.026</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.10 0.10 0.10 1</ambient>
+            <diffuse>0.15 0.15 0.15 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Cảm biến IMU trên tàu (50 Hz) -->
+        <sensor name="imu_sensor" type="imu">
+          <always_on>true</always_on>
+          <update_rate>50</update_rate>
+          <visualize>false</visualize>
+          <topic>/usv/imu/data</topic>
+        </sensor>
+      </link>
+
+      <!-- Chân vịt trái (ngập nước 100% tại z = -0.028 m) -->
+      <link name="left_propeller_link">
+        <pose>-0.285 0.11 -0.028 0 0 0</pose>
+        <inertial>
+          <mass>0.03</mass>
+          <inertia>
+            <ixx>0.00001</ixx>
+            <ixy>0.0</ixy>
+            <ixz>0.0</ixz>
+            <iyy>0.00001</iyy>
+            <iyz>0.0</iyz>
+            <izz>0.00001</izz>
+          </inertia>
+        </inertial>
+        <visual name="left_prop_visual">
+          <pose>0 0 0 0 1.570796 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.020</radius>
+              <length>0.02</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.15 0.15 0.15 1</ambient>
+            <diffuse>0.25 0.25 0.25 1</diffuse>
+          </material>
+        </visual>
+      </link>
+
+      <joint name="left_propeller_joint" type="revolute">
+        <parent>base_link</parent>
+        <child>left_propeller_link</child>
+        <axis>
+          <xyz>1 0 0</xyz>
+          <limit>
+            <lower>-1e16</lower>
+            <upper>1e16</upper>
+          </limit>
+        </axis>
+      </joint>
+
+      <!-- Chân vịt phải (ngập nước 100% tại z = -0.028 m) -->
+      <link name="right_propeller_link">
+        <pose>-0.285 -0.11 -0.028 0 0 0</pose>
+        <inertial>
+          <mass>0.03</mass>
+          <inertia>
+            <ixx>0.00001</ixx>
+            <ixy>0.0</ixy>
+            <ixz>0.0</ixz>
+            <iyy>0.00001</iyy>
+            <iyz>0.0</iyz>
+            <izz>0.00001</izz>
+          </inertia>
+        </inertial>
+        <visual name="right_prop_visual">
+          <pose>0 0 0 0 1.570796 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.020</radius>
+              <length>0.02</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.15 0.15 0.15 1</ambient>
+            <diffuse>0.25 0.25 0.25 1</diffuse>
+          </material>
+        </visual>
+      </link>
+
+      <joint name="right_propeller_joint" type="revolute">
+        <parent>base_link</parent>
+        <child>right_propeller_link</child>
+        <axis>
+          <xyz>1 0 0</xyz>
+          <limit>
+            <lower>-1e16</lower>
+            <upper>1e16</upper>
+          </limit>
+        </axis>
+      </joint>
+
+      <!-- Lực cản & giảm chấn thủy động học -->
+      <plugin filename="gz-sim-hydrodynamics-system" name="gz::sim::systems::Hydrodynamics">
+        <link_name>base_link</link_name>
+        <xU>-2.5</xU>
+        <xUabsU>-4.0</xUabsU>
+        <yV>-8.0</yV>
+        <yVabsV>-20.0</yVabsV>
+        <zW>-35.0</zW>
+        <zWabsW>-25.0</zWabsW>
+        <kP>-1.0</kP>
+        <kPabsP>-2.0</kPabsP>
+        <mQ>-5.0</mQ>
+        <mQabsQ>-10.0</mQabsQ>
+        <nR>-0.6</nR>
+        <nRabsR>-1.2</nRabsR>
+      </plugin>
+
+      <!-- Động cơ đẩy trái -->
+      <plugin filename="gz-sim-thruster-system" name="gz::sim::systems::Thruster">
+        <namespace>usv</namespace>
+        <joint_name>left_propeller_joint</joint_name>
+        <use_angvel_cmd>0</use_angvel_cmd>
+        <fluid_density>1000.0</fluid_density>
+        <propeller_diameter>0.04</propeller_diameter>
+        <thrust_coefficient>0.1</thrust_coefficient>
+        <max_thrust_cmd>12.0</max_thrust_cmd>
+        <min_thrust_cmd>-8.0</min_thrust_cmd>
+      </plugin>
+
+      <!-- Động cơ đẩy phải -->
+      <plugin filename="gz-sim-thruster-system" name="gz::sim::systems::Thruster">
+        <namespace>usv</namespace>
+        <joint_name>right_propeller_joint</joint_name>
+        <use_angvel_cmd>0</use_angvel_cmd>
+        <fluid_density>1000.0</fluid_density>
+        <propeller_diameter>0.04</propeller_diameter>
+        <thrust_coefficient>0.1</thrust_coefficient>
+        <max_thrust_cmd>12.0</max_thrust_cmd>
+        <min_thrust_cmd>-8.0</min_thrust_cmd>
+      </plugin>
+
+      <!-- Xuất Odometry & TF 3D (odom -> base_link @ 50Hz) -->
+      <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
+        <odom_frame>odom</odom_frame>
+        <robot_base_frame>base_link</robot_base_frame>
+        <odom_publish_frequency>50</odom_publish_frequency>
+        <odom_topic>/odom</odom_topic>
+        <tf_topic>/tf</tf_topic>
+        <dimensions>3</dimensions>
+      </plugin>
+    </model>
+  </world>
+</sdf>

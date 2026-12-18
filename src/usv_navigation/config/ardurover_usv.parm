@@ -1,0 +1,54 @@
+# ============================================================================
+# ArduRover (Boat) parameters for the USV: Pixhawk 6C + Raspberry Pi 5 over TELEM2
+# Hull 0.55 x 0.32 x 0.20 m, 2.65 kg, differential thrusters (skid steer).
+# Format: NAME,VALUE  (Mission Planner "Load from file" / QGroundControl compatible).
+# Mirrors the checklist in PIXHAWK6C_MAVLINK_GUIDE.md section 2.
+#
+# Verify against the live vehicle (reports MISSING names, e.g. firmware renames):
+#   python3 -m usv_navigation.pixhawk_params --device /dev/ttyAMA0 --baud 921600 \
+#       --parm src/usv_navigation/config/ardurover_usv.parm
+# ============================================================================
+
+# --- Frame & differential thrusters ---
+FRAME_CLASS,2
+FRAME_TYPE,0
+PILOT_STEER_TYPE,1
+SERVO1_FUNCTION,73
+SERVO3_FUNCTION,74
+SERVO1_MIN,1100
+SERVO1_TRIM,1500
+SERVO1_MAX,1900
+SERVO3_MIN,1100
+SERVO3_TRIM,1500
+SERVO3_MAX,1900
+CRUISE_SPEED,0.8
+WP_SPEED,0.8
+MOT_SLEWRATE,75
+
+# --- TELEM2 (SERIAL2) <-> Raspberry Pi 5 : MAVLink2 @ 921600, no flow control ---
+SERIAL2_PROTOCOL,2
+SERIAL2_BAUD,921
+BRD_SER2_RTSCTS,0
+SR2_POSITION,50
+SR2_EXTRA1,50
+SR2_EXT_STAT,10
+
+# --- Companion link supervision ---
+# The Pi's MAVROS heartbeat (sysid 1, compid 191) must count as the "GCS" heartbeat,
+# otherwise FS_GCS_ENABLE fires continuously when no ground station is connected.
+SYSID_MYGCS,1
+# Guided velocity setpoints older than this stop the boat (bridge watchdog is 0.5 s).
+GUID_TIMEOUT,1
+
+# --- Safety / failsafe (keep ARMING_CHECK=1 for real water trials) ---
+ARMING_CHECK,1
+FS_ACTION,2
+FS_TIMEOUT,2
+FS_GCS_ENABLE,1
+FS_THR_ENABLE,1
+FS_CRASH_CHECK,1
+FS_EKF_ACTION,1
+
+# --- Estimator ---
+AHRS_EKF_TYPE,3
+EK3_ENABLE,1

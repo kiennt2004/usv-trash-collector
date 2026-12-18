@@ -1,0 +1,67 @@
+# ============================================================================
+# Cấu hình robot_localization (EKF + NavSat Transform) cho USV Pi 5 + STM32F407
+# Tham khảo: antpial/thesis_USV_gazebo (2D marine EKF + GPS/IMU fusion)
+# Hệ trục chuẩn REP-103 FLU (+X mũi tàu, +Y mạn trái, +Yaw quay trái CCW)
+# ============================================================================
+
+ekf_filter_node:
+  ros__parameters:
+    frequency: 30.0
+    sensor_timeout: 0.25
+    two_d_mode: true
+    transform_time_offset: 0.0
+    transform_timeout: 0.1
+    print_diagnostics: true
+    publish_tf: true
+    publish_acceleration: false
+
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_link
+    world_frame: odom
+
+    # 1. IMU + La bàn QMC5883L (đã bù nghiêng trên STM32 -> /usv/imu/data)
+    # Chỉ hợp nhất góc yaw tuyệt đối và vận tốc góc vyaw (tránh trôi tích phân gia tốc)
+    imu0: /usv/imu/data
+    imu0_config: [false, false, false,
+                  false, false, true,
+                  false, false, false,
+                  false, false, true,
+                  false, false, false]
+    imu0_differential: false
+    imu0_relative: false
+    imu0_queue_size: 10
+    imu0_remove_gravitational_acceleration: true
+
+    # 2. Ước lượng vận tốc tiến/quay từ lệnh lái (không có encoder dưới nước)
+    twist0: /usv/stm32/vel_est
+    twist0_config: [false, false, false,
+                    false, false, false,
+                    true,  true,  false,
+                    false, false, false,
+                    false, false, false]
+    twist0_queue_size: 10
+
+    # 3. Tọa độ mét cục bộ từ GPS NEO-M8N/M10 qua navsat_transform_node (Giai đoạn 4)
+    odom0: /odometry/gps
+    odom0_config: [true,  true,  false,
+                   false, false, false,
+                   false, false, false,
+                   false, false, false,
+                   false, false, false]
+    odom0_differential: false
+    odom0_relative: false
+    odom0_queue_size: 10
+
+navsat_transform_node:
+  ros__parameters:
+    frequency: 10.0
+    delay: 2.0
+    # Độ lệch từ trường khu vực Hà Nội (~ -1.6° ≈ -0.028 rad); hiệu chỉnh theo thực địa
+    magnetic_declination_radians: -0.028
+    yaw_offset: 0.0
+    zero_altitude: true
+    broadcast_cartesian_transform: false
+    publish_filtered_gps: true
+    use_odometry_yaw: false
+    wait_for_datum: false

@@ -33,6 +33,8 @@ typedef struct {
 
 static USV_Cmd_t         g_cmd = {0.0f, 0.0f, SERVO_CENTER_US, 0U, 0U, 0U};
 static volatile uint32_t g_uart_err_cnt = 0U;
+static volatile uint32_t g_loop_exec_us = 0U;
+static volatile uint32_t g_loop_exec_max_us = 0U;
 static GY85_Handle_t     g_imu;
 
 static inline void ring_push_isr(uint8_t byte) {
@@ -84,51 +86,29 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size) {
     }
 }
 
-static uint16_t clamp_servo_us(int32_t us) {
-    if (us < (int32_t)SERVO_MIN_US) return SERVO_MIN_US;
-    if (us > (int32_t)SERVO_MAX_US) return SERVO_MAX_US;
-    return (uint16_t)us;
+static void dwt_cycle_counter_init(void) {
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CYCCNT = 0U;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
 }
 
-static uint16_t slew_servo_us(uint16_t current, uint16_t target) {
-    int32_t diff = (int32_t)target - (int32_t)current;
-    if (diff >  (int32_t)SERVO_SLEW_US_PER_20MS) return (uint16_t)(current + SERVO_SLEW_US_PER_20MS);
-    if (diff < -(int32_t)SERVO_SLEW_US_PER_20MS) return (uint16_t)(current - SERVO_SLEW_US_PER_20MS);
-    return target;
-}
-
-static float apply_slew(float current, float target, float max_step) {
-    float diff = target - current;
-    if (diff >  max_step) return current + max_step;
-    if (diff < -max_step) return current - max_step;
-    return target;
-}
-
-static void bts7960_set(uint32_t ch_fwd, uint32_t ch_rev, float norm) {
-    if (norm >  1.0f) norm =  1.0f;
-    if (norm < -1.0f) norm = -1.0f;
-
-    float mag = fabsf(norm);
-    if (mag <= MOTOR_DEADBAND) {
+static void tim1_apply_pwm_pair(uint32_t ch_fwd, uint32_t ch_rev, uint32_t duty_fwd, uint32_t duty_rev) {
+    /* Luon dua kenh doi dien ve 0U truoc khi cap xung kenh chay */
+    if (duty_fwd > 0U) {
+        __HAL_TIM_SET_COMPARE(&htim1, ch_rev, 0U);
+        __HAL_TIM_SET_COMPARE(&htim1, ch_fwd, duty_fwd);
+    } else if (duty_rev > 0U) {
         __HAL_TIM_SET_COMPARE(&htim1, ch_fwd, 0U);
-        __HAL_TIM_SET_COMPARE(&htim1, ch_rev, 0U);
-        return;
-    }
-
-    float scaled = (mag - MOTOR_DEADBAND) / (1.0f - MOTOR_DEADBAND);
-    float duty_f = MOTOR_MIN_DUTY + scaled * (MOTOR_MAX_DUTY_SCALE - MOTOR_MIN_DUTY);
-
-    uint32_t max_arr = htim1.Instance->ARR;
-    uint32_t duty = (uint32_t)(duty_f * (float)max_arr);
-    if (duty > max_arr) duty = max_arr;
-
-    if (norm > 0.0f) {
-        __HAL_TIM_SET_COMPARE(&htim1, ch_rev, 0U);
-        __HAL_TIM_SET_COMPARE(&htim1, ch_fwd, duty);
+        __HAL_TIM_SET_COMPARE(&htim1, ch_rev, duty_rev);
     } else {
         __HAL_TIM_SET_COMPARE(&htim1, ch_fwd, 0U);
-        __HAL_TIM_SET_COMPARE(&htim1, ch_rev, duty);
+        __HAL_TIM_SET_COMPARE(&htim1, ch_rev, 0U);
     }
+}
+
+static void bts7960_stop_all(void) {
+    tim1_apply_pwm_pair(TIM_CHANNEL_1, TIM_CHANNEL_2, 0U, 0U);
+    tim1_apply_pwm_pair(TIM_CHANNEL_3, TIM_CHANNEL_4, 0U, 0U);
 }
 
 static void mavlink_drain_rx(void) {
@@ -154,7 +134,7 @@ static void mavlink_drain_rx(void) {
 
                 g_cmd.fwd             = (float)x / 1000.0f;
                 g_cmd.turn            = (float)r / 1000.0f;
-                g_cmd.servo_target_us = clamp_servo_us(1500 + (int32_t)y);
+                g_cmd.servo_target_us = USV_ClampServoUs(1500 + (int32_t)y);
                 g_cmd.arm_req         = (uint8_t)(mc.buttons & 0x0001U);
                 g_cmd.has_rx          = 1U;
                 g_cmd.last_rx_ms      = HAL_GetTick();
@@ -184,8 +164,8 @@ void USV_CoreTask_Run(void) {
     HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_4);
     HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_3);
 
-    bts7960_set(TIM_CHANNEL_1, TIM_CHANNEL_2, 0.0f);
-    bts7960_set(TIM_CHANNEL_3, TIM_CHANNEL_4, 0.0f);
+    dwt_cycle_counter_init();
+    bts7960_stop_all();
     __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_3, SERVO_CENTER_US);
 
     uart2_start_rx_dma();
@@ -196,46 +176,41 @@ void USV_CoreTask_Run(void) {
         GY85_CalibrateGyro(&hi2c1, &g_imu, 150U, &hiwdg);
     }
 
-    float out_left     = 0.0f;
-    float out_right    = 0.0f;
-    uint16_t cur_servo = SERVO_CENTER_US;
+    USV_ActuatorState_t act_state = {0.0f, 0.0f, SERVO_CENTER_US};
+    USV_ActuatorOut_t   act_out   = {0U, 0U, 0U, 0U, 0U, SERVO_CENTER_US};
     uint8_t i2c_err_streak = 0U;
     uint8_t cycle_idx  = 0U;
     mavlink_message_t tx_msg;
 
     uint32_t tick = osKernelGetTickCount();
     for (;;) {
+        uint32_t dwt_start = DWT->CYCCNT;
         uint32_t now = HAL_GetTick();
 
         mavlink_drain_rx();
 
         uint8_t link_ok = (g_cmd.has_rx && ((now - g_cmd.last_rx_ms) <= WATCHDOG_TIMEOUT_MS)) ? 1U : 0U;
         uint8_t armed   = (link_ok && g_cmd.arm_req) ? 1U : 0U;
+        uint32_t tim1_arr = __HAL_TIM_GET_AUTORELOAD(&htim1);
 
-        if (armed) {
+        USV_Actuator_Step50Hz(
+            armed,
+            g_cmd.fwd,
+            g_cmd.turn,
+            g_cmd.servo_target_us,
+            tim1_arr,
+            &act_state,
+            &act_out
+        );
+
+        if (act_out.pe7_enable) {
             HAL_GPIO_WritePin(BTS_EN_GPIO_Port, BTS_EN_Pin, GPIO_PIN_SET);
-
-            float target_l = g_cmd.fwd + g_cmd.turn;
-            float target_r = g_cmd.fwd - g_cmd.turn;
-            float norm = fmaxf(1.0f, fmaxf(fabsf(target_l), fabsf(target_r)));
-            target_l /= norm;
-            target_r /= norm;
-
-            out_left  = apply_slew(out_left,  target_l, MOTOR_SLEW_PER_20MS);
-            out_right = apply_slew(out_right, target_r, MOTOR_SLEW_PER_20MS);
-
-            bts7960_set(TIM_CHANNEL_1, TIM_CHANNEL_2, out_left);
-            bts7960_set(TIM_CHANNEL_3, TIM_CHANNEL_4, out_right);
-            cur_servo = slew_servo_us(cur_servo, g_cmd.servo_target_us);
         } else {
-            out_left  = 0.0f;
-            out_right = 0.0f;
-            bts7960_set(TIM_CHANNEL_1, TIM_CHANNEL_2, 0.0f);
-            bts7960_set(TIM_CHANNEL_3, TIM_CHANNEL_4, 0.0f);
             HAL_GPIO_WritePin(BTS_EN_GPIO_Port, BTS_EN_Pin, GPIO_PIN_RESET);
-            cur_servo = slew_servo_us(cur_servo, SERVO_CENTER_US);
         }
-        __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_3, cur_servo);
+        tim1_apply_pwm_pair(TIM_CHANNEL_1, TIM_CHANNEL_2, act_out.pwm_l_fwd, act_out.pwm_l_rev);
+        tim1_apply_pwm_pair(TIM_CHANNEL_3, TIM_CHANNEL_4, act_out.pwm_r_fwd, act_out.pwm_r_rev);
+        __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_3, act_out.servo_us);
 
         if (g_imu.status_mask == GY85_OK_ALL) {
             if (GY85_Update(&hi2c1, &g_imu) == HAL_OK) {
@@ -278,8 +253,7 @@ void USV_CoreTask_Run(void) {
             GY85_I2C_BusRecover(&hi2c1);
             if (GY85_Init(&hi2c1, &g_imu) == HAL_OK) {
                 if (!g_imu.gyro_calibrated && !armed) {
-                    bts7960_set(TIM_CHANNEL_1, TIM_CHANNEL_2, 0.0f);
-                    bts7960_set(TIM_CHANNEL_3, TIM_CHANNEL_4, 0.0f);
+                    bts7960_stop_all();
                     HAL_GPIO_WritePin(BTS_EN_GPIO_Port, BTS_EN_Pin, GPIO_PIN_RESET);
                     GY85_CalibrateGyro(&hi2c1, &g_imu, 150U, &hiwdg);
                     tick = osKernelGetTickCount();
@@ -306,6 +280,16 @@ void USV_CoreTask_Run(void) {
         }
 
         HAL_IWDG_Refresh(&hiwdg);
+
+        {
+            uint32_t cycles = DWT->CYCCNT - dwt_start;
+            uint32_t us_per_tick = (SystemCoreClock >= 1000000U) ? (SystemCoreClock / 1000000U) : 168U;
+            uint32_t exec_us = cycles / us_per_tick;
+            g_loop_exec_us = exec_us;
+            if (exec_us > g_loop_exec_max_us) {
+                g_loop_exec_max_us = exec_us;
+            }
+        }
 
         cycle_idx = (uint8_t)((cycle_idx + 1U) % 50U);
         tick += 20U;

@@ -503,7 +503,7 @@ class _MissionManagerCoreMixin:
             OccupancyGrid, "/global_costmap/costmap", self._costmap_cb, costmap_qos
         )
 
-        self.cmd_vel_pub = self.create_publisher(Twist, "/cmd_vel", 10)
+        self.cmd_vel_pub = self.create_publisher(Twist, "/cmd_vel_nav", 10)
         self.pan_cmd_pub = self.create_publisher(Float32, "/usv/mission_pan_cmd", 10)
         self.target_trash_pub = self.create_publisher(
             PoseStamped, "/usv/target_trash_pose", 10

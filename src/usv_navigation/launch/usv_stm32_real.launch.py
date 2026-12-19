@@ -137,13 +137,14 @@ def generate_launch_description() -> LaunchDescription:
             condition=IfCondition(enable_camera_bridge),
         ),
 
-        # 5. Nav2 Core Stack + Luật dẫn đường ILOS + MRPP
+        # 5. Nav2 Core Stack + Luật dẫn đường ILOS + MRPP (qua cổng lùi /cmd_vel_nav -> reverse_gate -> /cmd_vel)
         Node(
             package='nav2_controller',
             executable='controller_server',
             name='controller_server',
             output='screen',
             parameters=[params_file, {'use_sim_time': False}],
+            remappings=[('cmd_vel', '/cmd_vel_nav')],
             condition=IfCondition(use_mppi),
         ),
         Node(
@@ -160,8 +161,15 @@ def generate_launch_description() -> LaunchDescription:
             executable='guidance_node',
             name='guidance_node',
             output='screen',
-            parameters=[{'use_sim_time': False, 'enabled': True, 'cmd_vel_topic': '/cmd_vel'}],
+            parameters=[{'use_sim_time': False, 'enabled': True, 'cmd_vel_topic': '/cmd_vel_nav'}],
             condition=IfCondition(use_ilos),
+        ),
+        Node(
+            package='usv_navigation',
+            executable='reverse_gate',
+            name='reverse_gate',
+            output='screen',
+            parameters=[{'use_sim_time': False, 'auto_on_start': False}],
         ),
         Node(
             package='nav2_planner',
@@ -184,7 +192,18 @@ def generate_launch_description() -> LaunchDescription:
             executable='bt_navigator',
             name='bt_navigator',
             output='screen',
-            parameters=[params_file, {'use_sim_time': False}],
+            parameters=[
+                params_file,
+                {
+                    'use_sim_time': False,
+                    'default_nav_to_pose_bt_xml': os.path.join(
+                        nav_share, 'config', 'usv_nav_to_pose_bt.xml'
+                    ),
+                    'default_nav_through_poses_bt_xml': os.path.join(
+                        nav_share, 'config', 'usv_nav_through_poses_bt.xml'
+                    ),
+                },
+            ],
             condition=IfCondition(enable_nav2),
         ),
         Node(

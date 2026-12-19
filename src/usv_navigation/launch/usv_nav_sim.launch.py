@@ -156,13 +156,14 @@ def generate_launch_description() -> LaunchDescription:
             condition=IfCondition(use_camera_bridge),
         ),
 
-        # 4. Nav2 Core Stack (MPPIController or remapped idle when guidance_node owns /cmd_vel)
+        # 4. Nav2 Core Stack (MPPI / guidance_node -> /cmd_vel_nav -> reverse_gate -> /cmd_vel)
         Node(
             package='nav2_controller',
             executable='controller_server',
             name='controller_server',
             output='screen',
             parameters=[params_file, {'use_sim_time': use_sim_time}],
+            remappings=[('cmd_vel', '/cmd_vel_nav')],
             condition=IfCondition(use_mppi),
         ),
         Node(
@@ -183,10 +184,20 @@ def generate_launch_description() -> LaunchDescription:
                 {
                     'use_sim_time': use_sim_time,
                     'enabled': True,
-                    'cmd_vel_topic': '/cmd_vel',
+                    'cmd_vel_topic': '/cmd_vel_nav',
                 },
             ],
             condition=IfCondition(use_ilos_mrpp),
+        ),
+        Node(
+            package='usv_navigation',
+            executable='reverse_gate',
+            name='reverse_gate',
+            output='screen',
+            parameters=[{
+                'use_sim_time': use_sim_time,
+                'auto_on_start': True,
+            }],
         ),
         Node(
             package='nav2_planner',
@@ -207,7 +218,18 @@ def generate_launch_description() -> LaunchDescription:
             executable='bt_navigator',
             name='bt_navigator',
             output='screen',
-            parameters=[params_file, {'use_sim_time': use_sim_time}],
+            parameters=[
+                params_file,
+                {
+                    'use_sim_time': use_sim_time,
+                    'default_nav_to_pose_bt_xml': os.path.join(
+                        pkg_share, 'config', 'usv_nav_to_pose_bt.xml'
+                    ),
+                    'default_nav_through_poses_bt_xml': os.path.join(
+                        pkg_share, 'config', 'usv_nav_through_poses_bt.xml'
+                    ),
+                },
+            ],
         ),
         TimerAction(
             period=4.0,

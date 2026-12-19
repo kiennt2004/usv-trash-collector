@@ -15,7 +15,9 @@ setup(
         (os.path.join('share', package_name, 'launch'),
             glob(os.path.join('launch', '*launch.[pxy][yma]*'))),
         (os.path.join('share', package_name, 'config'),
-            glob(os.path.join('config', '*.yaml')) + glob(os.path.join('config', '*.parm'))),
+            glob(os.path.join('config', '*.yaml'))
+            + glob(os.path.join('config', '*.xml'))
+            + glob(os.path.join('config', '*.parm'))),
         (os.path.join('share', package_name, 'rviz'),
             glob(os.path.join('rviz', '*.rviz'))),
     ],
@@ -37,6 +39,7 @@ setup(
             'stm32_mavlink_bridge = usv_navigation.stm32_mavlink_bridge_node:main',
             'camera_pan_bridge = usv_navigation.camera_pan_bridge_node:main',
             'guidance_node = usv_navigation.guidance_node:main',
+            'reverse_gate = usv_navigation.reverse_gate:main',
         ],
     },
 )

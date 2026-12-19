@@ -829,7 +829,7 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         self.declare_parameter("camera_hfov_deg", 66.0)
         self.declare_parameter("rear_verify_window_sec", 10.0)
         self.declare_parameter("reverse_request_timeout_sec", 1.0)
-        self.declare_parameter("cmd_vel_topic", "/cmd_vel")
+        self.declare_parameter("cmd_vel_topic", "/cmd_vel_nav")
 
         pan_port_override = str(self.get_parameter("pan_serial_port").value).strip()
         port_override = str(self.get_parameter("port").value).strip()

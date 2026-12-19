@@ -121,3 +121,21 @@ def test_nav2_params_and_bt_no_backup() -> None:
     for bt_name in ("usv_nav_to_pose_bt.xml", "usv_nav_through_poses_bt.xml"):
         bt_text = (PKG_ROOT / "config" / bt_name).read_text(encoding="utf-8")
         assert "BackUp" not in bt_text
+
+
+def test_shore_emergency_overrides_mppi_forward_but_allows_safe_reverse() -> None:
+    """shore_emergency=True tại reverse_gate phải thắng MPPI chiều tiến nhưng vẫn cho lùi thoát bờ."""
+    gate = ReverseGateCore()
+    data = _empty_costmap()
+    gate.update_costmap(-3.0, -3.0, 0.05, 120, 120, data)
+    _stamp_straight_run(gate, 0.0, 1.0, 0.05, t=10.0)
+
+    gate.set_shore_emergency(True)
+    # Lệnh tiến từ MPPI -> bị kẹp về 0.0 ngay tại reverse_gate
+    d_fwd = gate.filter_cmd_vel(0.55, 0.1, now_sec=12.0)
+    assert d_fwd.vx_out == 0.0 and d_fwd.reason == "SHORE_EMERGENCY_CLAMP"
+
+    # Lệnh lùi qua vùng tươi trống -> vẫn được phép lùi thoát bờ!
+    d_rev = gate.filter_cmd_vel(-0.15, 0.0, now_sec=12.1)
+    assert d_rev.reverse_blocked is False
+    assert math.isclose(d_rev.vx_out, -0.15, abs_tol=1e-6)

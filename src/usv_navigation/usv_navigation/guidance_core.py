@@ -210,6 +210,7 @@ class GuidanceStepResult:
     phi_cam_filt_rad: float = 0.0
     in_pivot_turn: bool = False
     active_segment_idx: int = 0
+    shore_emergency: bool = False
 
 
 @dataclass
@@ -247,6 +248,9 @@ class GuidanceLawCore:
     _rear_wait_start_sec: Optional[float] = field(default=None, init=False)
     locked_target_map: Optional[Point2D] = field(default=None, init=False)
     locked_target_ts_sec: float = field(default=0.0, init=False)
+    latest_shore_dist_m: Optional[float] = field(default=None, init=False)
+    _last_shore_obs_sec: Optional[float] = field(default=None, init=False)
+    _shore_emergency_latched: bool = field(default=False, init=False)
     emergency_stop: bool = field(default=False, init=False)
     mission_state: str = field(default="", init=False)
 
@@ -696,6 +700,77 @@ class GuidanceLawCore:
             timestamp_sec=sanitize_finite(now_sec, 0.0),
         )
 
+    def ingest_shorelines(
+        self,
+        shorelines: Sequence[Any],
+        frame_id: str = "camera_link",
+        now_sec: Optional[float] = None,
+    ) -> Optional[float]:
+        """
+        Tính khoảng cách mép mũi tới bờ/vật cản trong hành lang trước mũi (`base_link`):
+          `x_base > 0.275 m` và `|y_base| <= 0.35 m` -> `d_shore = min(x_base - 0.275)`.
+        Tránh phanh oan khi cổ xoay nhìn ngang `±60° / ±85°` thấy bờ song song mạn tàu.
+        """
+        fid = (frame_id or "camera_link").strip().lstrip("/")
+        min_d: Optional[float] = None
+        for contour in shorelines:
+            if hasattr(contour, "mask_valid") and not bool(getattr(contour, "mask_valid")):
+                continue
+            for pt in getattr(contour, "boundary_points_m", ()):
+                xm = float(getattr(pt, "x", 0.0))
+                ym = float(getattr(pt, "y", 0.0))
+                if not (math.isfinite(xm) and math.isfinite(ym)):
+                    continue
+                if fid == "base_link":
+                    xb, yb = xm, ym
+                else:
+                    xb, yb = camera_flu_to_base(
+                        xm,
+                        ym,
+                        self.raw_pan_rad,
+                        cam_x_mount_m=self.config.camera_x_mount_m,
+                    )
+                if xb > 0.275 and abs(yb) <= 0.35:
+                    d_bow = xb - 0.275
+                    if min_d is None or d_bow < min_d:
+                        min_d = d_bow
+        self.latest_shore_dist_m = min_d
+        if now_sec is not None:
+            self._last_shore_obs_sec = sanitize_finite(now_sec, 0.0)
+        return min_d
+
+    def _apply_bow_shore_brake(
+        self, res: GuidanceStepResult, now_sec: Optional[float] = None
+    ) -> GuidanceStepResult:
+        """
+        Ngắt bờ khẩn theo ngưỡng động `max(0.45, 0.30 + 0.50*vx)` - CHỈ cắt chiều tiến `vx > 0`.
+        Tự nhả về False khi quá hạn dữ liệu (`> 0.8 s`) hoặc hành lang mũi trống (`>= d_trigger + 0.10 m`).
+        """
+        if (
+            now_sec is not None
+            and self._last_shore_obs_sec is not None
+            and (float(now_sec) - self._last_shore_obs_sec) > 0.80
+        ):
+            self.latest_shore_dist_m = None
+            self._shore_emergency_latched = False
+
+        d_trigger = max(0.45, 0.30 + 0.50 * max(0.0, self.current_vx))
+        if self.latest_shore_dist_m is not None and self.latest_shore_dist_m < d_trigger:
+            self._shore_emergency_latched = True
+        elif self._shore_emergency_latched:
+            if (
+                self.latest_shore_dist_m is None
+                or self.latest_shore_dist_m >= (d_trigger + 0.10)
+            ):
+                self._shore_emergency_latched = False
+
+        if self._shore_emergency_latched:
+            res.shore_emergency = True
+            if res.vx > 0.0:
+                res.vx = 0.0
+                self.current_vx = 0.0
+        return res
+
     def ingest_env_objects(
         self,
         objects: Sequence[object],
@@ -957,19 +1032,22 @@ class GuidanceLawCore:
         ):
             v_raw, w_raw, h_err, in_pivot = self.compute_coaxial_visual_command()
             vx, wz = self._apply_slew(v_raw, w_raw, dt)
-            return GuidanceStepResult(
-                vx=vx,
-                wz=wz,
-                v_raw=v_raw,
-                w_raw=w_raw,
-                mode=MODE_VISUAL_PIVOT if in_pivot else MODE_VISUAL_CAPTURE,
-                should_publish=True,
-                direction=1,
-                heading_error_rad=h_err,
-                z_int=self.z_int,
-                phi_cam_filt_rad=self.phi_cam_filt,
-                in_pivot_turn=in_pivot,
-                active_segment_idx=self.active_seg_idx,
+            return self._apply_bow_shore_brake(
+                GuidanceStepResult(
+                    vx=vx,
+                    wz=wz,
+                    v_raw=v_raw,
+                    w_raw=w_raw,
+                    mode=MODE_VISUAL_PIVOT if in_pivot else MODE_VISUAL_CAPTURE,
+                    should_publish=True,
+                    direction=1,
+                    heading_error_rad=h_err,
+                    z_int=self.z_int,
+                    phi_cam_filt_rad=self.phi_cam_filt,
+                    in_pivot_turn=in_pivot,
+                    active_segment_idx=self.active_seg_idx,
+                ),
+                now_sec=now,
             )
 
         # Khi rời khỏi vùng VISUAL_CAPTURE, hạ cờ trễ pivot
@@ -1121,22 +1199,25 @@ class GuidanceLawCore:
         vx, wz = self._apply_slew(v_raw, w_raw, dt)
         mode = MODE_ILOS_FORWARD if seg.direction >= 0 else MODE_ILOS_REVERSE
 
-        return GuidanceStepResult(
-            vx=vx,
-            wz=wz,
-            v_raw=v_raw,
-            w_raw=w_raw,
-            mode=mode,
-            should_publish=True,
-            direction=seg.direction,
-            cross_track_error_m=e_y,
-            desired_heading_rad=psi_d,
-            heading_error_rad=heading_err,
-            curvature_inv_m=abs_kappa,
-            z_int=z_val,
-            phi_cam_filt_rad=self.phi_cam_filt,
-            in_pivot_turn=False,
-            active_segment_idx=self.active_seg_idx,
+        return self._apply_bow_shore_brake(
+            GuidanceStepResult(
+                vx=vx,
+                wz=wz,
+                v_raw=v_raw,
+                w_raw=w_raw,
+                mode=mode,
+                should_publish=True,
+                direction=seg.direction,
+                cross_track_error_m=e_y,
+                desired_heading_rad=psi_d,
+                heading_error_rad=heading_err,
+                curvature_inv_m=abs_kappa,
+                z_int=z_val,
+                phi_cam_filt_rad=self.phi_cam_filt,
+                in_pivot_turn=False,
+                active_segment_idx=self.active_seg_idx,
+            ),
+            now_sec=now,
         )
 
 

@@ -439,6 +439,19 @@ class ActiveTrashRegistry:
         self.config = config if config is not None else ActiveTrashConfig()
         self.records: Dict[int, TrashRecord] = {}
         self._next_uid: int = 1
+        # Vùng cấm không gian (x, y, radius_m, expire_sec) chống livelock khi đổi track_id
+        self._unreachable_zones: List[Tuple[float, float, float, float]] = []
+
+    def _is_in_unreachable_zone(self, x_map: float, y_map: float, now_sec: float) -> bool:
+        active_zones: List[Tuple[float, float, float, float]] = []
+        blocked = False
+        for zx, zy, zr, exp_t in self._unreachable_zones:
+            if float(now_sec) <= exp_t:
+                active_zones.append((zx, zy, zr, exp_t))
+                if math.hypot(x_map - zx, y_map - zy) <= zr:
+                    blocked = True
+        self._unreachable_zones = active_zones
+        return blocked
 
     def _evaluate_state(
         self,
@@ -519,6 +532,8 @@ class ActiveTrashRegistry:
             return None
 
         ts = float(timestamp_sec)
+        if self._is_in_unreachable_zone(px, py, ts):
+            return None
         tid = int(track_id)
         w_m = max(0.0, float(width_m))
         c_val = int(costmap_val)
@@ -622,6 +637,58 @@ class ActiveTrashRegistry:
         if timestamp_sec is not None:
             rec.last_seen_sec = max(rec.last_seen_sec, float(timestamp_sec))
         return True
+
+    def mark_unreachable_around(
+        self,
+        xy: Point2D,
+        radius_m: float = 0.60,
+        duration_sec: float = 60.0,
+        now_sec: float = 0.0,
+    ) -> int:
+        """Gắn vùng cấm không gian `60 s` quanh điểm kẹt (chống livelock kể cả khi đổi track_id)."""
+        cx, cy = float(xy[0]), float(xy[1])
+        r = max(0.05, float(radius_m))
+        exp_t = float(now_sec) + max(0.1, float(duration_sec))
+        self._unreachable_zones.append((cx, cy, r, exp_t))
+
+        rm_uids = [
+            uid
+            for uid, rec in self.records.items()
+            if rec.state in (TRASH_PENDING, TRASH_TARGETED)
+            and math.hypot(rec.x_map - cx, rec.y_map - cy) <= r
+        ]
+        for uid in rm_uids:
+            self.records.pop(uid, None)
+        return len(rm_uids)
+
+    def force_remove_after_scoop(
+        self,
+        trash_uid: int,
+        xy: Optional[Point2D] = None,
+        radius_m: float = 0.25,
+    ) -> int:
+        """Xóa cứng mục tiêu vừa vớt + mọi bản ghi trùng trong bán kính `0.25 m`."""
+        removed = 0
+        ref_xy = xy
+        target = self.records.pop(int(trash_uid), None)
+        if target is not None:
+            removed += 1
+            if ref_xy is None:
+                ref_xy = (target.x_map, target.y_map)
+
+        if ref_xy is not None:
+            rx, ry = float(ref_xy[0]), float(ref_xy[1])
+            r = max(0.0, float(radius_m))
+            dup_uids = [
+                uid
+                for uid, rec in self.records.items()
+                if rec.state in (TRASH_PENDING, TRASH_TARGETED)
+                and math.hypot(rec.x_map - rx, rec.y_map - ry) <= r
+            ]
+            for uid in dup_uids:
+                self.records.pop(uid, None)
+                removed += 1
+        return removed
 
     def check_bow_capture(
         self,

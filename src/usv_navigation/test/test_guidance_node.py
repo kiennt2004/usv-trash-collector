@@ -662,3 +662,46 @@ def test_stage2_target_lock_ignores_closer_bystander_clears_and_expires() -> Non
     assert core.locked_target_map is None
 
 
+def test_bow_corridor_shore_emergency_ignores_side_bank_and_allows_reverse() -> None:
+    """Bờ ngang mạn không phanh oan; bờ trước mũi cắt chiều tiến vx > 0 nhưng vẫn cho lùi vx < 0."""
+    from dataclasses import dataclass, field
+
+    @dataclass
+    class _Pt:
+        x: float
+        y: float
+
+    @dataclass
+    class _Contour:
+        mask_valid: bool = True
+        boundary_points_m: list = field(default_factory=list)
+
+    core = GuidanceLawCore(GuidanceConfig(rear_gate_enabled=False))
+    core.set_path([(0.0, 0.0, 0.0), (10.0, 0.0, 0.0)])
+
+    # 1. Bờ song song bên mạn (|y_base| = 0.55 > 0.35 m) -> không kích phanh
+    core.ingest_shorelines([_Contour(boundary_points_m=[_Pt(x=0.50, y=0.55)])], frame_id="base_link")
+    assert core.latest_shore_dist_m is None
+    r_side = core.step(robot_pose=(0.0, 0.0, 0.0), now_sec=1.0, dt_override=0.05)
+    assert r_side.shore_emergency is False and r_side.vx > 0.0
+
+    # 2. Bờ chắn ngay trước mũi (x_base = 0.60 -> d_shore = 0.325 < 0.45 m) -> cắt vx > 0
+    core.ingest_shorelines([_Contour(boundary_points_m=[_Pt(x=0.60, y=0.10)])], frame_id="base_link", now_sec=1.02)
+    assert math.isclose(core.latest_shore_dist_m or 0.0, 0.325, abs_tol=1e-6)
+    r_bow = core.step(robot_pose=(0.0, 0.0, 0.0), now_sec=1.05, dt_override=0.05)
+    assert r_bow.shore_emergency is True and r_bow.vx == 0.0
+
+    # 3. Khi quỹ đạo yêu cầu lùi (hướng đuôi về đích) -> vẫn cho vx < 0 để thoát bờ!
+    core.set_path([(0.0, 0.0, 0.0), (-5.0, 0.0, 0.0)])
+    r_rev = core.step(robot_pose=(0.0, 0.0, 0.0), now_sec=1.10, dt_override=0.05)
+    assert r_rev.shore_emergency is True
+    assert r_rev.vx < 0.0
+
+    # 4. Khi hành lang mũi đã trống (hoặc quá hạn > 0.8s) -> tự nhả shore_emergency = False
+    core.ingest_shorelines([], frame_id="base_link", now_sec=1.15)
+    core.set_path([(0.0, 0.0, 0.0), (10.0, 0.0, 0.0)])
+    r_clear = core.step(robot_pose=(0.0, 0.0, 0.0), now_sec=1.20, dt_override=0.05)
+    r_clear_2 = core.step(robot_pose=(0.0, 0.0, 0.0), now_sec=1.25, dt_override=0.05)
+    assert r_clear.shore_emergency is False and r_clear_2.vx > 0.0
+
+

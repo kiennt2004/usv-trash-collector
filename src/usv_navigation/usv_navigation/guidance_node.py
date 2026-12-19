@@ -190,6 +190,7 @@ class GuidanceNode(Node):  # type: ignore[misc]
 
         self.core = GuidanceLawCore(config=cfg)
         self.robot_pose: Optional[Pose2D] = None
+        self._auto_mode_active: bool = True
 
         cmd_vel_topic = str(self.get_parameter("cmd_vel_topic").value)
         plan_topic = str(self.get_parameter("plan_topic").value)
@@ -202,8 +203,12 @@ class GuidanceNode(Node):  # type: ignore[misc]
         self.cmd_vel_pub = self.create_publisher(Twist, cmd_vel_topic, 10)
         self.mode_pub = self.create_publisher(String, "/usv/guidance_mode", 10)
         self.reverse_req_pub = self.create_publisher(Bool, "/usv/reverse_request", 10)
+        self.shore_emerg_pub = self.create_publisher(Bool, "/usv/shore_emergency", 10)
         self.rear_clear_sub = self.create_subscription(
             Bool, "/usv/rear_clear", self._rear_clear_cb, 10
+        )
+        self.auto_mode_sub = self.create_subscription(
+            Bool, "/usv/auto_mode", self._auto_mode_cb, 10
         )
 
         self.odom_sub = self.create_subscription(Odometry, odom_topic, self._odom_cb, 10)
@@ -312,15 +317,26 @@ class GuidanceNode(Node):  # type: ignore[misc]
             robot_pose=self.robot_pose,
             now_sec=obs_ts,
         )
+        self.core.ingest_shorelines(
+            shorelines=getattr(msg, "shorelines", ()),
+            frame_id=str(msg.frame_id),
+            now_sec=now_sec,
+        )
+
+    def _auto_mode_cb(self, msg: Bool) -> None:
+        self._auto_mode_active = bool(msg.data)
+        if not self._auto_mode_active:
+            self._publish_twist(0.0, 0.0)
 
     def _rear_clear_cb(self, msg: Bool) -> None:
         self.core.rear_clear = bool(msg.data)
 
     def _control_tick(self) -> None:
-        self.core.config.enabled = bool(self.get_parameter("enabled").value)
+        self.core.config.enabled = bool(self.get_parameter("enabled").value) and self._auto_mode_active
         res = self.core.step(robot_pose=self.robot_pose, now_sec=self._now_sec())
         self.mode_pub.publish(String(data=res.mode))
         self.reverse_req_pub.publish(Bool(data=bool(self.core.reverse_requested)))
+        self.shore_emerg_pub.publish(Bool(data=bool(res.shore_emergency)))
         if res.should_publish:
             self._publish_twist(res.vx, res.wz)
 

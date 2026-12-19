@@ -43,7 +43,7 @@ try:
     from geometry_msgs.msg import Point, PoseStamped, Twist
     from nav2_msgs.action import NavigateToPose
     from nav_msgs.msg import OccupancyGrid, Odometry
-    from std_msgs.msg import ColorRGBA, Float32, String
+    from std_msgs.msg import Bool, ColorRGBA, Float32, String
     from visualization_msgs.msg import Marker, MarkerArray
 
     RCLPY_AVAILABLE = True
@@ -154,6 +154,10 @@ except ImportError:  # pragma: no cover - hỗ trợ chạy pytest thuần trong
         g: float = 0.0
         b: float = 0.0
         a: float = 1.0
+
+    @dataclass
+    class Bool:  # type: ignore[no-redef]
+        data: bool = False
 
     @dataclass
     class Float32:  # type: ignore[no-redef]
@@ -481,6 +485,9 @@ class _MissionManagerCoreMixin:
         self._scan360_settled_since_sec: Optional[float] = None
         self._scan360_recheck_count: int = 0
         self._max_scan360_rechecks: int = 2
+        self._auto_mode: bool = True
+        self._person_alert_active: bool = False
+        self._safety_freeze_last_sec: Optional[float] = None
 
         # Tuyến tuần tra vĩ mô Pha 2 (IACO Stage 1)
         self._stage1_waypoints: List[Tuple[float, float]] = []
@@ -501,6 +508,18 @@ class _MissionManagerCoreMixin:
         )
         self.costmap_sub = self.create_subscription(
             OccupancyGrid, "/global_costmap/costmap", self._costmap_cb, costmap_qos
+        )
+        self.shore_emerg_sub = self.create_subscription(
+            Bool, "/usv/shore_emergency", self._shore_emerg_cb, 10
+        )
+        self.rev_blocked_sub = self.create_subscription(
+            Bool, "/usv/reverse_blocked", self._reverse_blocked_cb, 10
+        )
+        self.auto_mode_sub = self.create_subscription(
+            Bool, "/usv/auto_mode", self._auto_mode_cb, 10
+        )
+        self.person_alert_sub = self.create_subscription(
+            Bool, "/usv/person_alert", self._person_alert_cb, 10
         )
 
         self.cmd_vel_pub = self.create_publisher(Twist, "/cmd_vel_nav", 10)
@@ -1007,6 +1026,70 @@ class _MissionManagerCoreMixin:
 
     # -------------------- Vòng lặp Máy Trạng Thái Chính --------------------
 
+    def _freeze_fsm_timers(self, now_sec: float) -> None:
+        if self._safety_freeze_last_sec is not None:
+            dt_f = max(0.0, now_sec - self._safety_freeze_last_sec)
+            self._scan360_start_sec += dt_f
+            self._scan360_step_cmd_sec += dt_f
+            self._scan360_step_enter_sec += dt_f
+            if self._scan360_settled_since_sec is not None:
+                self._scan360_settled_since_sec += dt_f
+            self._last_patrol_pan_switch_sec += dt_f
+        self._safety_freeze_last_sec = now_sec
+
+    def _auto_mode_cb(self, msg: Bool) -> None:
+        want = bool(msg.data)
+        self._auto_mode = want
+        if not want:
+            self._cancel_active_nav_goal()
+            self._publish_stop_twist()
+            if self._safety_freeze_last_sec is None:
+                self._safety_freeze_last_sec = self._now_sec()
+        elif not self._person_alert_active:
+            self._safety_freeze_last_sec = None
+
+    def _person_alert_cb(self, msg: Bool) -> None:
+        alert = bool(msg.data)
+        self._person_alert_active = alert
+        if alert:
+            self._cancel_active_nav_goal()
+            self._publish_stop_twist()
+            if self._safety_freeze_last_sec is None:
+                self._safety_freeze_last_sec = self._now_sec()
+
+    def _abort_stage2_target_as_unreachable(self, reason: str) -> None:
+        if self.state != STATE_STAGE2_COLLECT:
+            return
+        now_sec = self._now_sec()
+        ref_xy = self._active_target_sent_xy
+        if ref_xy is None and self._active_trash_uid is not None:
+            rec = self.trash_registry.records.get(self._active_trash_uid)
+            if rec is not None:
+                ref_xy = (rec.x_map, rec.y_map)
+        self._cancel_active_nav_goal()
+        self._clear_active_trash_lock(publish_unlock=True)
+        if ref_xy is not None:
+            self.trash_registry.mark_unreachable_around(
+                ref_xy, radius_m=0.60, duration_sec=60.0, now_sec=now_sec
+            )
+            self.get_logger().warn(
+                f"{reason} quanh ({ref_xy[0]:.2f}, {ref_xy[1]:.2f}) -> Khóa UNREACHABLE 60s!"
+            )
+        if not self.phase1_completed:
+            if self.robot_pose is not None:
+                self.cstar.resume_from((self.robot_pose[0], self.robot_pose[1]))
+            self.state = STATE_PHASE1_CSTAR
+        else:
+            self.state = STATE_PHASE2_STAGE1
+
+    def _shore_emerg_cb(self, msg: Bool) -> None:
+        if bool(msg.data):
+            self._abort_stage2_target_as_unreachable("Ngắt bờ khẩn /usv/shore_emergency")
+
+    def _reverse_blocked_cb(self, msg: Bool) -> None:
+        if bool(msg.data):
+            self._abort_stage2_target_as_unreachable("Cổng lùi khóa /usv/reverse_blocked")
+
     def _tick(self) -> None:
         self.state_pub.publish(String(data=self.state))
 
@@ -1014,10 +1097,16 @@ class _MissionManagerCoreMixin:
             self._publish_stop_twist()
             return
 
+        now_sec = self._now_sec()
+        if self._person_alert_active or not self._auto_mode:
+            self._freeze_fsm_timers(now_sec)
+            self._publish_stop_twist()
+            return
+        self._safety_freeze_last_sec = None
+
         if self.robot_pose is None:
             return
 
-        now_sec = self._now_sec()
         self.trash_registry.prune_stale(now_sec)
 
         if self.state == STATE_WAIT_NAV2:
@@ -1202,17 +1291,22 @@ class _MissionManagerCoreMixin:
         # Xử lý kết quả của lần tiếp cận vừa kết thúc
         if self._active_trash_uid is not None:
             uid = self._active_trash_uid
+            sent_xy = self._active_target_sent_xy
             self._clear_active_trash_lock(publish_unlock=True)
             if self._last_goal_status == GoalStatus.STATUS_SUCCEEDED:
-                self.trash_registry.mark_collected(uid, t_now)
-                self.get_logger().info(f"Hoàn tất tiếp cận thu gom mảnh rác UID={uid}.")
+                self.trash_registry.force_remove_after_scoop(uid, xy=sent_xy, radius_m=0.25)
+                self.get_logger().info(f"Hoàn tất thu gom & xóa cứng rác UID={uid}.")
             else:
+                if sent_xy is not None:
+                    self.trash_registry.mark_unreachable_around(
+                        sent_xy, radius_m=0.60, duration_sec=60.0, now_sec=t_now
+                    )
                 tries = self._retry_counts.get(uid, 0) + 1
                 self._retry_counts[uid] = tries
                 if tries >= self.max_retries:
                     self.trash_registry.mark_ignored(uid)
                     self.get_logger().warn(
-                        f"Mảnh rác UID={uid} không tiếp cận được sau {tries} lần -> Bỏ qua."
+                        f"Mảnh rác UID={uid} không tiếp cận được sau {tries} lần -> UNREACHABLE 60s."
                     )
 
         uids, targets_xy = self.trash_registry.get_stage2_targets()

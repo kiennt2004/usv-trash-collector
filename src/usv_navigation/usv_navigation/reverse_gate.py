@@ -100,6 +100,7 @@ class ReverseGateCore:
 
         self.armed: bool = True
         self.person_alert: bool = False
+        self.shore_emergency: bool = False
         self._disarm_pose_xy: Optional[Tuple[float, float]] = None
 
         self.stall_latched: bool = False
@@ -142,6 +143,9 @@ class ReverseGateCore:
         if self.person_alert:
             self._reset_stall()
             self.stall_latched = False
+
+    def set_shore_emergency(self, active: bool) -> None:
+        self.shore_emergency = bool(active)
 
     def update_costmap(
         self,
@@ -287,7 +291,13 @@ class ReverseGateCore:
             if vx_in >= 0.0:
                 self.stall_latched = False
             self._reset_stall()
-            return ReverseGateDecision(float(vx_in), float(wz_in), False, "FORWARD_OR_STOP")
+            vx_out = 0.0 if (self.shore_emergency and vx_in > 0.0) else float(vx_in)
+            return ReverseGateDecision(
+                vx_out,
+                float(wz_in),
+                False,
+                "SHORE_EMERGENCY_CLAMP" if (self.shore_emergency and vx_in > 0.0) else "FORWARD_OR_STOP",
+            )
 
         if self.stall_latched:
             return ReverseGateDecision(0.0, 0.0, True, "STALL_LATCHED")
@@ -355,6 +365,7 @@ class ReverseGateNode(Node):  # type: ignore[misc]
         self.create_subscription(MountPoseState, "/usv/camera_mount_state", self._mount_cb, 20)
         self.create_subscription(Bool, "/usv/auto_mode", self._auto_cb, 10)
         self.create_subscription(Bool, "/usv/person_alert", self._alert_cb, 10)
+        self.create_subscription(Bool, "/usv/shore_emergency", self._shore_emerg_cb, 10)
 
     def _now_sec(self) -> float:
         return float(self.get_clock().now().nanoseconds) * 1.0e-9
@@ -364,6 +375,9 @@ class ReverseGateNode(Node):  # type: ignore[misc]
 
     def _alert_cb(self, msg: Bool) -> None:
         self.core.set_person_alert(bool(msg.data))
+
+    def _shore_emerg_cb(self, msg: Bool) -> None:
+        self.core.set_shore_emergency(bool(msg.data))
 
     def _odom_cb(self, msg: Odometry) -> None:
         p = msg.pose.pose.position

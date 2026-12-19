@@ -296,3 +296,54 @@ def test_mission_manager_stage2_locks_pan_zero_and_scan360_stationary() -> None:
             break
     for tw in mgr.cmd_vel_pub.history:
         assert tw.linear.x == 0.0 and tw.angular.z == 0.0
+
+
+def test_mission_manager_shore_emergency_and_timer_freeze_on_person_alert() -> None:
+    """Kiểm chứng shore_emergency gắn UNREACHABLE 60s & person_alert đóng băng timer SCAN_360."""
+    from usv_navigation.mission_manager_node import Bool
+
+    mgr = _MissionManagerHarness(parameter_overrides={"load_existing_heatmap": False})
+    mgr.set_sim_time(1.0)
+    mgr._odom_cb(_odom_at(2.0, 0.0))
+    mgr._tick()
+    mgr.set_sim_time(2.6)
+    mgr._tick()  # -> PHASE1_CSTAR
+
+    mgr._mount_cb(MountPoseState(pan_angle_rad=0.0, is_pan_moving=False))
+    trash = DetectedObject(
+        class_id=DetectedObject.CLASS_TRASH,
+        track_id=55,
+        x_m=2.5,
+        y_m=0.0,
+        width_plane_m=0.10,
+        range_valid=True,
+        size_valid=True,
+    )
+    for ts in (2.7, 2.8):
+        mgr.set_sim_time(ts)
+        env = EnvironmentState()
+        env.header.stamp = BuiltinTime(sec=int(ts), nanosec=int((ts % 1.0) * 1e9))
+        env.objects = [trash]
+        mgr._env_cb(env)
+
+    mgr.set_sim_time(2.9)
+    mgr._tick()
+    mgr._tick()  # gửi goal Stage 2
+    assert mgr.state == STATE_STAGE2_COLLECT
+
+    # Ngắt bờ khẩn -> thoát Stage 2 & gắn vùng cấm 60s
+    mgr.set_sim_time(3.0)
+    mgr._shore_emerg_cb(Bool(data=True))
+    assert mgr.state == STATE_PHASE1_CSTAR
+    assert mgr.trash_registry.get_stage2_targets()[0] == []
+
+    # Kiểm tra đóng băng timer SCAN_360 khi person_alert=True
+    mgr._start_scan_360()
+    mgr._goal_in_flight = False
+    cmd_sec_before = mgr._scan360_step_cmd_sec
+    mgr.set_sim_time(4.0)
+    mgr._person_alert_cb(Bool(data=True))
+    mgr.set_sim_time(14.0)
+    mgr._tick()  # 10s trôi qua trong lúc person_alert -> timer phải được cộng bù đóng băng
+    assert mgr.state == STATE_SCAN_360
+    assert mgr._scan360_step_cmd_sec > cmd_sec_before + 9.0

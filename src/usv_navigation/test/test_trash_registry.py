@@ -242,3 +242,28 @@ def test_trash_registry_is_pure_python() -> None:
             imported.add(node.module.split(".")[0])
     assert "numpy" not in imported
     assert "rclpy" not in imported
+
+
+def test_spatial_unreachable_60s_blocks_new_track_id_and_force_remove_after_scoop() -> None:
+    """Kiểm chứng vùng cấm không gian 60s chặn cả track_id mới & force_remove_after_scoop."""
+    reg = ActiveTrashRegistry()
+    reg.observe_trash(3.0, 1.0, timestamp_sec=10.0, track_id=101)
+    reg.mark_unreachable_around((3.0, 1.0), radius_m=0.60, duration_sec=60.0, now_sec=10.0)
+    assert reg.get_stage2_targets()[0] == []
+
+    # Camera quay lại thấy đúng chỗ đó với track_id mới tinh (999) ở t=40s -> vẫn bị chặn!
+    assert reg.observe_trash(3.15, 1.05, timestamp_sec=40.0, track_id=999) is None
+    assert reg.get_stage2_targets()[0] == []
+
+    # Quá 60s (t=71.0s) -> vùng cấm hết hạn, cho phép nhận lại
+    res_ok = reg.observe_trash(3.15, 1.05, timestamp_sec=71.0, track_id=999)
+    assert res_ok is not None and len(reg.get_stage2_targets()[0]) == 1
+
+    # force_remove_after_scoop xóa luôn bản ghi trùng trong bán kính 0.25 m
+    r1 = reg.observe_trash(5.0, 0.0, timestamp_sec=72.0, track_id=201)
+    r2 = reg.observe_trash(5.15, 0.05, timestamp_sec=72.1, track_id=202)
+    assert r1 is not None and r2 is not None
+    removed = reg.force_remove_after_scoop(r1[0].trash_uid, xy=(5.0, 0.0), radius_m=0.25)
+    assert removed >= 1
+    assert r1[0].trash_uid not in reg.records
+    assert r2[0].trash_uid not in reg.records

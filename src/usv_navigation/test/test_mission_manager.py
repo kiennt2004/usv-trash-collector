@@ -515,7 +515,7 @@ def test_cstar_skip_waypoint_585_m135_and_reverse_blocked_2_5s() -> None:
         }
     )
     mgr.set_sim_time(1.0)
-    mgr._odom_cb(_odom_at(5.85, -1.35))
+    mgr._odom_cb(_odom_at(4.0, -1.35))
     mgr._tick()
     mgr.set_sim_time(2.6)
     mgr._tick()

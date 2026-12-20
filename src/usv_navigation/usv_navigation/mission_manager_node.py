@@ -471,6 +471,8 @@ class _MissionManagerCoreMixin:
         self._goal_best_dist_m: float = math.inf
         self._goal_best_dist_sec: float = 0.0
         self._goal_started_sec: float = 0.0
+        self._goal_start_robot_xy: Optional[Tuple[float, float]] = None
+        self._recent_scoop_attempts: List[Tuple[float, float, float]] = []
         self._active_waypoint_queue: List[Tuple[float, float, float]] = []
         self._active_trash_uid: Optional[int] = None
         self._active_target_sent_xy: Optional[Tuple[float, float]] = None
@@ -922,6 +924,42 @@ class _MissionManagerCoreMixin:
 
     # -------------------- Giao tiếp Nav2 NavigateToPose (Thế hệ _goal_seq) --------------------
 
+    def _query_global_costmap_occ(self, wx: float, wy: float) -> Optional[int]:
+        if self.latest_costmap is None:
+            return None
+        info = self.latest_costmap.info
+        res = float(info.resolution)
+        w = int(info.width)
+        h = int(info.height)
+        if res <= 0.0 or w <= 0 or h <= 0 or not self.latest_costmap.data:
+            return None
+        ix = math.floor((wx - float(info.origin.position.x)) / res)
+        iy = math.floor((wy - float(info.origin.position.y)) / res)
+        if ix < 0 or ix >= w or iy < 0 or iy >= h:
+            return None
+        return int(self.latest_costmap.data[iy * w + ix])
+
+    def _compute_scoop_goal_pose(
+        self, robot_xy: Tuple[float, float], trash_xy: Tuple[float, float]
+    ) -> Tuple[float, float, float]:
+        """Đặt đích xuyên qua tâm rác +0.25 m (nếu sau tâm vướng bờ occ>=99 thì giữ tại tâm)."""
+        dx = float(trash_xy[0]) - float(robot_xy[0])
+        dy = float(trash_xy[1]) - float(robot_xy[1])
+        dist = math.hypot(dx, dy)
+        if dist > 1.0e-4:
+            ux, uy = dx / dist, dy / dist
+            yaw = math.atan2(uy, ux)
+        else:
+            yaw = self.robot_pose[2] if self.robot_pose is not None else 0.0
+            ux, uy = math.cos(yaw), math.sin(yaw)
+
+        gx = float(trash_xy[0]) + 0.25 * ux
+        gy = float(trash_xy[1]) + 0.25 * uy
+        occ = self._query_global_costmap_occ(gx, gy)
+        if occ is not None and occ >= 99:
+            return (float(trash_xy[0]), float(trash_xy[1]), yaw)
+        return (gx, gy, yaw)
+
     def _send_nav_goal(self, gx: float, gy: float, gyaw: float) -> int:
         goal_msg = NavigateToPose.Goal()
         goal_msg.pose = PoseStamped()
@@ -950,6 +988,9 @@ class _MissionManagerCoreMixin:
             math.hypot(float(gx) - self.robot_pose[0], float(gy) - self.robot_pose[1])
             if self.robot_pose is not None
             else math.inf
+        )
+        self._goal_start_robot_xy = (
+            (self.robot_pose[0], self.robot_pose[1]) if self.robot_pose is not None else None
         )
         future = self._nav_client.send_goal_async(goal_msg)
         future.add_done_callback(lambda fut, s=seq: self._on_goal_response(fut, s))
@@ -1324,10 +1365,9 @@ class _MissionManagerCoreMixin:
                         ):
                             self._cancel_active_nav_goal()
                             self._active_target_sent_xy = (rec.x_map, rec.y_map)
-                            gx, gy, gyaw = approach_goal_pose(
+                            gx, gy, gyaw = self._compute_scoop_goal_pose(
                                 (self.robot_pose[0], self.robot_pose[1]),
                                 self._active_target_sent_xy,
-                                offset_m=self.bow_offset_m,
                             )
                             self.get_logger().info(
                                 f"[IACO Stage 2] Rác UID={rec.trash_uid} trôi {drift_m:.2f} m "
@@ -1344,8 +1384,39 @@ class _MissionManagerCoreMixin:
             sent_xy = self._active_target_sent_xy
             self._clear_active_trash_lock(publish_unlock=True)
             if self._last_goal_status == GoalStatus.STATUS_SUCCEEDED:
+                moved_m = (
+                    math.hypot(
+                        self.robot_pose[0] - self._goal_start_robot_xy[0],
+                        self.robot_pose[1] - self._goal_start_robot_xy[1],
+                    )
+                    if self._goal_start_robot_xy is not None
+                    else math.inf
+                )
+                self._recent_scoop_attempts = [
+                    (ax, ay, at)
+                    for ax, ay, at in self._recent_scoop_attempts
+                    if (t_now - at) <= 20.0
+                ]
+                repeat_hits = 0
+                if sent_xy is not None:
+                    repeat_hits = sum(
+                        1
+                        for ax, ay, _at in self._recent_scoop_attempts
+                        if math.hypot(ax - sent_xy[0], ay - sent_xy[1]) <= 0.50
+                    )
+                    self._recent_scoop_attempts.append((sent_xy[0], sent_xy[1], t_now))
+
                 self.trash_registry.force_remove_after_scoop(uid, xy=sent_xy, radius_m=0.25)
-                self.get_logger().info(f"Hoàn tất thu gom & xóa cứng rác UID={uid}.")
+                if sent_xy is not None and (moved_m < 0.10 or repeat_hits >= 1):
+                    self.trash_registry.mark_unreachable_around(
+                        sent_xy, radius_m=0.65, duration_sec=60.0, now_sec=t_now
+                    )
+                    self.get_logger().warn(
+                        f"Chặn livelock instant-succeed quanh ({sent_xy[0]:.2f}, {sent_xy[1]:.2f}) "
+                        f"(moved={moved_m:.2f}m, repeats={repeat_hits + 1}) -> UNREACHABLE 60s!"
+                    )
+                else:
+                    self.get_logger().info(f"Hoàn tất thu gom & xóa cứng rác UID={uid}.")
             else:
                 if sent_xy is not None:
                     self.trash_registry.mark_unreachable_around(
@@ -1383,10 +1454,9 @@ class _MissionManagerCoreMixin:
         # Khóa cứng cổ xoay về 0° nhìn thẳng mũi tàu trong suốt pha tiếp cận / vớt rác
         self._publish_pan_cmd(0.0)
 
-        gx, gy, gyaw = approach_goal_pose(
+        gx, gy, gyaw = self._compute_scoop_goal_pose(
             (self.robot_pose[0], self.robot_pose[1]),
             chosen_xy,
-            offset_m=self.bow_offset_m,
         )
         self.get_logger().info(
             f"[IACO Stage 2] K={len(uids)} mảnh ({res_s2.elapsed_ms:.1f} ms) -> "
@@ -1476,8 +1546,13 @@ class _MissionManagerCoreMixin:
             return
 
         if remaining:
+            for rec in remaining:
+                self.trash_registry.mark_unreachable_around(
+                    (rec.x_map, rec.y_map), radius_m=0.65, duration_sec=60.0, now_sec=now_sec
+                )
             self.get_logger().warn(
-                f"Đã quét lại {self._scan360_recheck_count} lần vẫn còn rác báo ảo -> Tiếp tục lộ trình!"
+                f"Đã quét lại {self._scan360_recheck_count} lần vẫn còn {len(remaining)} rác báo ảo "
+                "-> Khóa UNREACHABLE 60s & tiếp tục lộ trình!"
             )
         self._scan360_recheck_count = 0
 

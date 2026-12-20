@@ -395,3 +395,101 @@ def test_mission_manager_anti_orbiting_cancels_stalled_cstar_and_stage2_goals() 
     mgr._tick()
     assert mgr.state == STATE_PHASE1_CSTAR
     assert mgr.trash_registry.get_stage2_targets()[0] == []
+
+
+def test_stage2_scoop_overshoot_goal_and_blocks_uid23_26_livelock() -> None:
+    """
+    Tái hiện chuỗi livelock tại (16.20, -1.40) (UID=23->24->25->26):
+      1. Đích Stage 2 đặt xuyên qua tâm rác +0.25 m (nếu vướng bờ occ>=99 thì giữ tại tâm).
+      2. Instant-succeed (moved < 0.10 m) hoặc quá 2 lần scan360 -> khóa UNREACHABLE 60s,
+         thoát dứt điểm về PHASE1_CSTAR_COVERAGE không bị kéo lại.
+    """
+    from usv_navigation.mission_manager_node import GoalStatus, OccupancyGrid
+
+    mgr = _MissionManagerHarness(parameter_overrides={"load_existing_heatmap": False})
+    mgr.set_sim_time(1.0)
+    mgr._odom_cb(_odom_at(15.0, -1.40))
+    mgr._tick()
+    mgr.set_sim_time(2.6)
+    mgr._tick()
+    assert mgr.state == STATE_PHASE1_CSTAR
+
+    # 1. Kiểm tra đích xuyên qua tâm rác +0.25 m -> (16.45, -1.40)
+    gx, gy, _ = mgr._compute_scoop_goal_pose((15.0, -1.40), (16.20, -1.40))
+    assert math.isclose(gx, 16.45, abs_tol=1e-6) and math.isclose(gy, -1.40, abs_tol=1e-6)
+
+    # Nếu sau tâm rác có bờ occ=100 -> giữ đúng tâm rác (16.20, -1.40)
+    cm = OccupancyGrid()
+    cm.info.resolution = 0.25
+    cm.info.width = 4
+    cm.info.height = 4
+    cm.info.origin.position.x = 16.0
+    cm.info.origin.position.y = -2.0
+    cm.data = [0] * 16
+    # ô chứa (16.45, -1.40): ix = floor(0.45/0.25)=1, iy=floor(0.60/0.25)=2 -> idx=9
+    cm.data[2 * 4 + 1] = 100
+    mgr.latest_costmap = cm
+    gx_b, gy_b, _ = mgr._compute_scoop_goal_pose((15.0, -1.40), (16.20, -1.40))
+    assert math.isclose(gx_b, 16.20, abs_tol=1e-6) and math.isclose(gy_b, -1.40, abs_tol=1e-6)
+    mgr.latest_costmap = None
+
+    # 2. Tái hiện instant-succeed tại (16.20, -1.40) khi tàu đứng yên
+    mgr._mount_cb(MountPoseState(pan_angle_rad=0.0, is_pan_moving=False))
+    t_now = 3.0
+    for track_id in (23, 24, 25, 26):
+        env = EnvironmentState()
+        env.header.stamp = BuiltinTime(sec=int(t_now), nanosec=0)
+        env.objects = [
+            DetectedObject(
+                class_id=DetectedObject.CLASS_TRASH,
+                track_id=track_id,
+                x_m=1.06,  # 15.0 + 0.14 + 1.06 = 16.20
+                y_m=0.0,
+                width_plane_m=0.10,
+                range_valid=True,
+                size_valid=True,
+            )
+        ]
+        mgr.set_sim_time(t_now)
+        mgr._env_cb(env)
+        t_now += 0.2
+
+    mgr.set_sim_time(t_now)
+    mgr._tick()
+    mgr._tick()
+    assert mgr.state == STATE_STAGE2_COLLECT
+    assert mgr._goal_in_flight is True
+
+    # Nav2 trả về SUCCEEDED ngay lập tức dù tàu chưa nhúc nhích (moved = 0.0 < 0.10 m)
+    mgr._goal_in_flight = False
+    mgr._last_goal_status = GoalStatus.STATUS_SUCCEEDED
+    mgr.set_sim_time(t_now + 0.1)
+    mgr._tick()
+    # Phải bị khóa UNREACHABLE 60s -> dù track_id mới (27) xuất hiện vẫn không vào lại Stage 2!
+    env_new = EnvironmentState()
+    env_new.header.stamp = BuiltinTime(sec=int(t_now + 1.0), nanosec=0)
+    env_new.objects = [
+        DetectedObject(
+            class_id=DetectedObject.CLASS_TRASH,
+            track_id=27,
+            x_m=1.06,
+            y_m=0.0,
+            width_plane_m=0.10,
+            range_valid=True,
+            size_valid=True,
+        )
+    ]
+    mgr.set_sim_time(t_now + 1.0)
+    mgr._env_cb(env_new)
+    assert mgr.trash_registry.get_stage2_targets()[0] == []
+
+    # 3. Kiểm tra scan360 quá 2 lần vẫn còn rác -> gắn UNREACHABLE 60s & thoát về C*
+    mgr.trash_registry.observe_trash(5.0, 0.0, timestamp_sec=t_now + 2.0, track_id=30)
+    mgr._scan360_recheck_count = mgr._max_scan360_rechecks
+    mgr._scan360_step_idx = len(mgr._sweep_angles)
+    mgr.state = STATE_SCAN_360
+    mgr._goal_in_flight = False
+    mgr.set_sim_time(t_now + 3.0)
+    mgr._tick_scan_360(t_now + 3.0)
+    assert mgr.state == STATE_PHASE1_CSTAR
+    assert mgr.trash_registry.get_stage2_targets()[0] == []

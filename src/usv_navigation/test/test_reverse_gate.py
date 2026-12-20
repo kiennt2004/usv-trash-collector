@@ -139,3 +139,11 @@ def test_shore_emergency_overrides_mppi_forward_but_allows_safe_reverse() -> Non
     d_rev = gate.filter_cmd_vel(-0.15, 0.0, now_sec=12.1)
     assert d_rev.reverse_blocked is False
     assert math.isclose(d_rev.vx_out, -0.15, abs_tol=1e-6)
+
+    # Khi khóa lùi (ô sau đuôi quá hạn) -> cắt vx_out=0.0 nhưng GIỮ NGUYÊN wz_out để tàu xoay mũi!
+    d_rot = gate.filter_cmd_vel(-0.20, 0.55, now_sec=35.0)
+    assert d_rot.reverse_blocked is True
+    assert d_rot.vx_out == 0.0 and math.isclose(d_rot.wz_out, 0.55, abs_tol=1e-6)
+
+    nav_yaml = (PKG_ROOT / "config" / "nav2_params.yaml").read_text(encoding="utf-8")
+    assert 'motion_model_for_search: "DUBIN"' in nav_yaml

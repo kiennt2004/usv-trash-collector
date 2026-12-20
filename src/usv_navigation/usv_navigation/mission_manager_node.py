@@ -495,6 +495,8 @@ class _MissionManagerCoreMixin:
         self._auto_mode: bool = bool(self.get_parameter("auto_on_start").value)
         self._person_alert_active: bool = False
         self._safety_freeze_last_sec: Optional[float] = None
+        self._rev_blocked_active: bool = False
+        self._rev_blocked_since_sec: Optional[float] = None
 
         # Tuyến tuần tra vĩ mô Pha 2 (IACO Stage 1)
         self._stage1_waypoints: List[Tuple[float, float]] = []
@@ -1148,13 +1150,43 @@ class _MissionManagerCoreMixin:
             self._abort_stage2_target_as_unreachable("Ngắt bờ khẩn /usv/shore_emergency")
 
     def _reverse_blocked_cb(self, msg: Bool) -> None:
-        if bool(msg.data):
+        blocked = bool(msg.data)
+        self._rev_blocked_active = blocked
+        if not blocked:
+            self._rev_blocked_since_sec = None
+            return
+        if self.state == STATE_STAGE2_COLLECT:
             self._abort_stage2_target_as_unreachable("Cổng lùi khóa /usv/reverse_blocked")
+        elif self._rev_blocked_since_sec is None:
+            self._rev_blocked_since_sec = self._now_sec()
+
+    def _skip_stalled_cstar_or_stage1_waypoint(self, now_sec: float, reason: str) -> None:
+        if self._active_goal_xy is None:
+            return
+        wx, wy = self._active_goal_xy
+        if self.state == STATE_PHASE1_CSTAR and hasattr(self.cstar.grid, "mark_cell_unreachable"):
+            self.cstar.grid.mark_cell_unreachable(wx, wy, duration_sec=60.0, now_sec=now_sec)
+        self._active_waypoint_queue.clear()
+        self._rev_blocked_since_sec = None
+        self.get_logger().warn(
+            f"{reason} ({self.state}): bỏ qua waypoint kẹt ({wx:.2f}, {wy:.2f}) trong 60s, "
+            "chuyển waypoint kế tiếp."
+        )
+        self._cancel_active_nav_goal()
 
     def _check_goal_orbit_watchdog(self, now_sec: float) -> bool:
-        """Hủy goal nếu tàu lượn vòng (>= 12s không giảm >= 0.25m) hoặc quá 30s."""
+        """Hủy goal nếu tàu lượn vòng (>= 12s không giảm >= 0.25m), quá 30s, hoặc C* bị khóa lùi >= 2.5s."""
         if not self._goal_in_flight or self._active_goal_xy is None or self.robot_pose is None:
+            self._rev_blocked_since_sec = None
             return False
+
+        if self.state == STATE_PHASE1_CSTAR and self._rev_blocked_active:
+            if self._rev_blocked_since_sec is None:
+                self._rev_blocked_since_sec = now_sec
+            elif (now_sec - self._rev_blocked_since_sec) >= 2.5:
+                self._skip_stalled_cstar_or_stage1_waypoint(now_sec, "Cổng lùi khóa >= 2.5s")
+                return True
+
         d_cur = math.hypot(
             self._active_goal_xy[0] - self.robot_pose[0],
             self._active_goal_xy[1] - self.robot_pose[1],
@@ -1172,11 +1204,7 @@ class _MissionManagerCoreMixin:
         if self.state == STATE_STAGE2_COLLECT:
             self._abort_stage2_target_as_unreachable("Chống Orbiting Stage 2")
         else:
-            self.get_logger().warn(
-                f"Chống Orbiting ({self.state}): bỏ qua waypoint kẹt ({self._active_goal_xy[0]:.2f}, "
-                f"{self._active_goal_xy[1]:.2f}), chuyển waypoint kế tiếp."
-            )
-            self._cancel_active_nav_goal()
+            self._skip_stalled_cstar_or_stage1_waypoint(now_sec, "Chống Orbiting")
         return True
 
     def _tick(self) -> None:
@@ -1197,6 +1225,8 @@ class _MissionManagerCoreMixin:
             return
 
         self.trash_registry.prune_stale(now_sec)
+        if hasattr(self.cstar.grid, "prune_skipped_cells"):
+            self.cstar.grid.prune_skipped_cells(now_sec)
         if self._check_goal_orbit_watchdog(now_sec):
             return
 

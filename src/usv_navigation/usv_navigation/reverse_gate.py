@@ -301,11 +301,11 @@ class ReverseGateCore:
             )
 
         if self.stall_latched:
-            return ReverseGateDecision(0.0, 0.0, True, "STALL_LATCHED")
+            return ReverseGateDecision(0.0, float(wz_in), True, "STALL_LATCHED")
 
         if not self._check_reverse_boxes_safe(now_sec):
             self._reset_stall()
-            return ReverseGateDecision(0.0, 0.0, True, "COSTMAP_OR_STALE_BLOCKED")
+            return ReverseGateDecision(0.0, float(wz_in), True, "COSTMAP_OR_STALE_BLOCKED")
 
         # Theo dõi kẹt đuôi trượt (grace 0.90s -> sau grace mới bắt đầu cửa sổ 0.80s đo >= 0.05m)
         if self._rev_start_sec is None:
@@ -327,7 +327,7 @@ class ReverseGateCore:
                     if disp < float(self.config.stall_min_disp_m):
                         self.stall_latched = True
                         self._reset_stall()
-                        return ReverseGateDecision(0.0, 0.0, True, "STALL_LATCHED")
+                        return ReverseGateDecision(0.0, float(wz_in), True, "STALL_LATCHED")
                 self._window_start_sec = now_sec
                 self._window_anchor_xy = (
                     (self.robot_pose[0], self.robot_pose[1]) if self.robot_pose is not None else None

@@ -126,6 +126,7 @@ class CoverageGrid:
             [CELL_UNVISITED] * self.width for _ in range(self.height)
         ]
         self._costmap_blocked_cells: Set[Cell] = set()
+        self._skipped_cells: Dict[Cell, float] = {}
 
     def in_bounds(self, ix: int, iy: int) -> bool:
         return 0 <= ix < self.width and 0 <= iy < self.height
@@ -243,11 +244,33 @@ class CoverageGrid:
         if unlock_cleared:
             cleared_cells = (observed_cells & self._costmap_blocked_cells) - lethal_cells
             for cell in cleared_cells:
+                if cell in self._skipped_cells:
+                    continue
                 if self.cells[cell[1]][cell[0]] == CELL_BLOCKED:
                     self.cells[cell[1]][cell[0]] = CELL_UNVISITED
                 self._costmap_blocked_cells.discard(cell)
 
         return newly_blocked
+
+    def mark_cell_unreachable(
+        self, wx: float, wy: float, duration_sec: float = 60.0, now_sec: float = 0.0
+    ) -> Optional[Cell]:
+        """Khóa tạm ô chứa `(wx, wy)` trong `duration_sec` giây (không bị sync_costmap mở lại)."""
+        cell = self.world_to_grid(float(wx), float(wy))
+        if cell is None:
+            return None
+        self.cells[cell[1]][cell[0]] = CELL_BLOCKED
+        self._skipped_cells[cell] = float(now_sec) + max(0.1, float(duration_sec))
+        return cell
+
+    def prune_skipped_cells(self, now_sec: float) -> int:
+        """Mở khóa lại các ô bị bỏ qua đã hết hạn `60 s` về `CELL_UNVISITED`."""
+        expired = [c for c, exp_t in self._skipped_cells.items() if float(now_sec) > exp_t]
+        for cell in expired:
+            del self._skipped_cells[cell]
+            if cell not in self._costmap_blocked_cells and self.cells[cell[1]][cell[0]] == CELL_BLOCKED:
+                self.cells[cell[1]][cell[0]] = CELL_UNVISITED
+        return len(expired)
 
     def mark_covered(self, ix: int, iy: int) -> None:
         if self.in_bounds(ix, iy) and self.cells[iy][ix] != CELL_BLOCKED:

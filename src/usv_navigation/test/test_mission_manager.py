@@ -493,3 +493,53 @@ def test_stage2_scoop_overshoot_goal_and_blocks_uid23_26_livelock() -> None:
     mgr._tick_scan_360(t_now + 3.0)
     assert mgr.state == STATE_PHASE1_CSTAR
     assert mgr.trash_registry.get_stage2_targets()[0] == []
+
+
+def test_cstar_skip_waypoint_585_m135_and_reverse_blocked_2_5s() -> None:
+    """
+    Kiểm chứng:
+      1. Khi bỏ qua waypoint kẹt (5.85, -1.35), ô đó bị khóa 60s (không bị sync_costmap mở lại),
+         hàng đợi cũ bị xóa và goal C* tiếp theo phải khác (5.85, -1.35).
+      2. Khi /usv/reverse_blocked == True liên tục >= 2.5s ở PHASE1_CSTAR_COVERAGE -> tự hủy sớm.
+    """
+    from usv_navigation.mission_manager_node import Bool
+
+    mgr = _MissionManagerHarness(
+        parameter_overrides={
+            "load_existing_heatmap": False,
+            "mission_x_min": 0.0,
+            "mission_x_max": 12.0,
+            "mission_y_min": -3.0,
+            "mission_y_max": 3.0,
+            "coverage_cell_size_m": 0.9,
+        }
+    )
+    mgr.set_sim_time(1.0)
+    mgr._odom_cb(_odom_at(5.85, -1.35))
+    mgr._tick()
+    mgr.set_sim_time(2.6)
+    mgr._tick()
+    assert mgr.state == STATE_PHASE1_CSTAR
+
+    # Gửi goal đầu tiên tới (5.85, -1.35) và đánh dấu đã bỏ qua do Orbiting/reverse_blocked
+    mgr.set_sim_time(3.0)
+    mgr._send_nav_goal(5.85, -1.35, 0.0)
+    mgr._active_waypoint_queue.append((5.85, -1.35, 0.0))
+    mgr._reverse_blocked_cb(Bool(data=True))
+    mgr.set_sim_time(5.6)  # >= 2.5s liên tục bị reverse_blocked
+    mgr._tick()
+    assert mgr._goal_in_flight is False
+    assert mgr._active_waypoint_queue == []
+
+    # sync_costmap trống không được phép mở khóa lại ô (5.85, -1.35) trong suốt 60s
+    skipped_cell = mgr.cstar.grid.world_to_grid(5.85, -1.35)
+    assert skipped_cell is not None and mgr.cstar.grid.is_blocked(skipped_cell)
+    mgr.cstar.sync_costmap([[0] * 14 for _ in range(8)], origin_xy=(0.0, -3.0), resolution=0.9)
+    assert mgr.cstar.grid.is_blocked(skipped_cell)
+
+    # Goal C* kế tiếp phát sinh phải KHÁC (5.85, -1.35)
+    mgr._reverse_blocked_cb(Bool(data=False))
+    mgr.set_sim_time(6.0)
+    mgr._tick()
+    assert mgr._goal_in_flight is True and mgr._active_goal_xy is not None
+    assert math.hypot(mgr._active_goal_xy[0] - 5.85, mgr._active_goal_xy[1] - (-1.35)) > 0.45

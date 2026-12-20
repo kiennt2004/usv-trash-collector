@@ -96,6 +96,7 @@ class GuidanceNode(Node):  # type: ignore[misc]
 
         # Khai báo đầy đủ tham số cấu hình ROS 2
         self.declare_parameter("enabled", True)
+        self.declare_parameter("auto_on_start", True)
         self.declare_parameter("cmd_vel_topic", "/cmd_vel")
         self.declare_parameter("plan_topic", "/plan")
         self.declare_parameter("odom_topic", "/odom")
@@ -191,7 +192,7 @@ class GuidanceNode(Node):  # type: ignore[misc]
 
         self.core = GuidanceLawCore(config=cfg)
         self.robot_pose: Optional[Pose2D] = None
-        self._auto_mode_active: bool = True
+        self._auto_mode_active: bool = bool(self.get_parameter("auto_on_start").value)
 
         cmd_vel_topic = str(self.get_parameter("cmd_vel_topic").value)
         plan_topic = str(self.get_parameter("plan_topic").value)

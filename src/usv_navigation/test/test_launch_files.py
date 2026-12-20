@@ -114,5 +114,7 @@ def test_generate_launch_descriptions_without_name_errors(monkeypatch: Any) -> N
         if launch_file.name == "usv_nav_sim.launch.py":
             assert rev_params.get("auto_on_start") is True
             assert "use_sim_time" in rev_params
+            assert ("cmd_vel", "/cmd_vel_nav") in nodes_by_name["behavior_server"].get("remappings", [])
         elif launch_file.name == "usv_stm32_real.launch.py":
             assert rev_params.get("auto_on_start") is False
+            assert ("cmd_vel", "/cmd_vel_nav") in nodes_by_name["behavior_server"].get("remappings", [])

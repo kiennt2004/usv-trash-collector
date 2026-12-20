@@ -161,7 +161,12 @@ def generate_launch_description() -> LaunchDescription:
             executable='guidance_node',
             name='guidance_node',
             output='screen',
-            parameters=[{'use_sim_time': False, 'enabled': True, 'cmd_vel_topic': '/cmd_vel_nav'}],
+            parameters=[{
+                'use_sim_time': False,
+                'enabled': True,
+                'auto_on_start': False,
+                'cmd_vel_topic': '/cmd_vel_nav',
+            }],
             condition=IfCondition(use_ilos),
         ),
         Node(
@@ -185,6 +190,7 @@ def generate_launch_description() -> LaunchDescription:
             name='behavior_server',
             output='screen',
             parameters=[params_file, {'use_sim_time': False}],
+            remappings=[('cmd_vel', '/cmd_vel_nav')],
             condition=IfCondition(enable_nav2),
         ),
         Node(
@@ -226,7 +232,7 @@ def generate_launch_description() -> LaunchDescription:
             executable='mission_manager',
             name='mission_manager',
             output='screen',
-            parameters=[{'use_sim_time': False}],
+            parameters=[{'use_sim_time': False, 'auto_on_start': False}],
             condition=IfCondition(enable_mission),
         ),
     ])

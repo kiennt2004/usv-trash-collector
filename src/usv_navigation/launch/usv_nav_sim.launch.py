@@ -185,6 +185,7 @@ def generate_launch_description() -> LaunchDescription:
                 {
                     'use_sim_time': use_sim_time,
                     'enabled': True,
+                    'auto_on_start': True,
                     'cmd_vel_topic': '/cmd_vel_nav',
                 },
             ],
@@ -213,6 +214,7 @@ def generate_launch_description() -> LaunchDescription:
             name='behavior_server',
             output='screen',
             parameters=[params_file, {'use_sim_time': use_sim_time}],
+            remappings=[('cmd_vel', '/cmd_vel_nav')],
         ),
         Node(
             package='nav2_bt_navigator',
@@ -257,7 +259,7 @@ def generate_launch_description() -> LaunchDescription:
             executable='mission_manager',
             name='mission_manager',
             output='screen',
-            parameters=[{'use_sim_time': use_sim_time}],
+            parameters=[{'use_sim_time': use_sim_time, 'auto_on_start': True}],
             condition=IfCondition(enable_mission),
         ),
 

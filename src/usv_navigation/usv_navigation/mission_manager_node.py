@@ -348,6 +348,7 @@ class _MissionManagerCoreMixin:
         self.declare_parameter("load_existing_heatmap", True)
         self.declare_parameter("skip_phase1_if_heatmap_exists", False)
         self.declare_parameter("tick_rate_hz", 5.0)
+        self.declare_parameter("auto_on_start", True)
 
         x_min, x_max, y_min, y_max = self._resolve_mission_bounds()
         cell_sz = float(self.get_parameter("coverage_cell_size_m").value)
@@ -485,7 +486,7 @@ class _MissionManagerCoreMixin:
         self._scan360_settled_since_sec: Optional[float] = None
         self._scan360_recheck_count: int = 0
         self._max_scan360_rechecks: int = 2
-        self._auto_mode: bool = True
+        self._auto_mode: bool = bool(self.get_parameter("auto_on_start").value)
         self._person_alert_active: bool = False
         self._safety_freeze_last_sec: Optional[float] = None
 

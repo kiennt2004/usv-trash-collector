@@ -52,6 +52,7 @@ from usv_navigation.trash_registry import camera_flu_to_base, map_to_base
 try:
     import rclpy
     from rclpy.node import Node
+    from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
     from geometry_msgs.msg import PoseStamped, Twist
     from nav_msgs.msg import Odometry, Path
     from std_msgs.msg import Bool, String
@@ -207,8 +208,13 @@ class GuidanceNode(Node):  # type: ignore[misc]
         self.rear_clear_sub = self.create_subscription(
             Bool, "/usv/rear_clear", self._rear_clear_cb, 10
         )
+        auto_mode_qos = QoSProfile(
+            depth=1,
+            reliability=ReliabilityPolicy.RELIABLE,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+        )
         self.auto_mode_sub = self.create_subscription(
-            Bool, "/usv/auto_mode", self._auto_mode_cb, 10
+            Bool, "/usv/auto_mode", self._auto_mode_cb, auto_mode_qos
         )
 
         self.odom_sub = self.create_subscription(Odometry, odom_topic, self._odom_cb, 10)

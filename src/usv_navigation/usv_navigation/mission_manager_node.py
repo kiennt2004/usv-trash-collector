@@ -515,8 +515,13 @@ class _MissionManagerCoreMixin:
         self.rev_blocked_sub = self.create_subscription(
             Bool, "/usv/reverse_blocked", self._reverse_blocked_cb, 10
         )
+        auto_mode_qos = QoSProfile(
+            depth=1,
+            reliability=ReliabilityPolicy.RELIABLE,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+        )
         self.auto_mode_sub = self.create_subscription(
-            Bool, "/usv/auto_mode", self._auto_mode_cb, 10
+            Bool, "/usv/auto_mode", self._auto_mode_cb, auto_mode_qos
         )
         self.person_alert_sub = self.create_subscription(
             Bool, "/usv/person_alert", self._person_alert_cb, 10

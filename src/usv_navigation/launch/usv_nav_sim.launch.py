@@ -223,10 +223,10 @@ def generate_launch_description() -> LaunchDescription:
                 {
                     'use_sim_time': use_sim_time,
                     'default_nav_to_pose_bt_xml': os.path.join(
-                        pkg_share, 'config', 'usv_nav_to_pose_bt.xml'
+                        nav_share, 'config', 'usv_nav_to_pose_bt.xml'
                     ),
                     'default_nav_through_poses_bt_xml': os.path.join(
-                        pkg_share, 'config', 'usv_nav_through_poses_bt.xml'
+                        nav_share, 'config', 'usv_nav_through_poses_bt.xml'
                     ),
                 },
             ],

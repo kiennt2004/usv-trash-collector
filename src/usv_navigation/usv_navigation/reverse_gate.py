@@ -19,6 +19,7 @@ from typing import Dict, Optional, Sequence, Tuple
 try:
     import rclpy
     from rclpy.node import Node
+    from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
     from geometry_msgs.msg import Twist
     from nav_msgs.msg import OccupancyGrid, Odometry
     from std_msgs.msg import Bool
@@ -359,11 +360,16 @@ class ReverseGateNode(Node):  # type: ignore[misc]
         self.cmd_pub = self.create_publisher(Twist, "/cmd_vel", 10)
         self.blocked_pub = self.create_publisher(Bool, "/usv/reverse_blocked", 10)
 
+        auto_mode_qos = QoSProfile(
+            depth=1,
+            reliability=ReliabilityPolicy.RELIABLE,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+        )
         self.create_subscription(Twist, "/cmd_vel_nav", self._cmd_cb, 10)
         self.create_subscription(Odometry, "/odom", self._odom_cb, 10)
         self.create_subscription(OccupancyGrid, "/local_costmap/costmap", self._costmap_cb, 10)
         self.create_subscription(MountPoseState, "/usv/camera_mount_state", self._mount_cb, 20)
-        self.create_subscription(Bool, "/usv/auto_mode", self._auto_cb, 10)
+        self.create_subscription(Bool, "/usv/auto_mode", self._auto_cb, auto_mode_qos)
         self.create_subscription(Bool, "/usv/person_alert", self._alert_cb, 10)
         self.create_subscription(Bool, "/usv/shore_emergency", self._shore_emerg_cb, 10)
 

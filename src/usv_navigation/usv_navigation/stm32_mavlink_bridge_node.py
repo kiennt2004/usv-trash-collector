@@ -39,6 +39,7 @@ except ImportError:  # pragma: no cover
 try:
     import rclpy
     from rclpy.node import Node
+    from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
     from geometry_msgs.msg import TransformStamped, Twist, TwistWithCovarianceStamped
     from sensor_msgs.msg import Imu
     from std_msgs.msg import Bool, Float32, String
@@ -413,10 +414,15 @@ class Stm32MavlinkBridgeNode(Node):  # type: ignore[misc]
         self.status_pub = self.create_publisher(String, "/usv/stm32/bridge_status", 10)
         self.tf_broadcaster = TransformBroadcaster(self)
 
+        auto_mode_qos = QoSProfile(
+            depth=1,
+            reliability=ReliabilityPolicy.RELIABLE,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+        )
         self.create_subscription(Twist, "/cmd_vel", self._cmd_vel_cb, 10)
         self.create_subscription(Float32, "/camera/pan_cmd_deg", self._pan_cmd_deg_cb, 10)
         self.create_subscription(Float32, "/usv/mission_pan_cmd", self._pan_cmd_cb, 10)
-        self.create_subscription(Bool, "/usv/auto_mode", self._auto_mode_cb, 10)
+        self.create_subscription(Bool, "/usv/auto_mode", self._auto_mode_cb, auto_mode_qos)
         self.create_subscription(Bool, "/usv/emergency_stop", self._estop_cb, 10)
         self.create_subscription(Bool, "/usv/person_alert", self._person_alert_cb, 10)
         self.create_subscription(EnvironmentState, "/usv/env_state", self._env_state_cb, 10)

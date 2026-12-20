@@ -58,16 +58,19 @@ except ImportError:  # pragma: no cover
 try:
     import rclpy
     from rclpy.node import Node
-    from geometry_msgs.msg import Twist
+    from geometry_msgs.msg import TransformStamped, Twist
     from nav_msgs.msg import Odometry
     from sensor_msgs.msg import Imu, PointCloud2, PointField
     from std_msgs.msg import Bool, Float32, Header, String
+    from tf2_ros import TransformBroadcaster
 
     RCLPY_AVAILABLE = True
 except ImportError:  # pragma: no cover
     rclpy = None  # type: ignore[assignment]
     Node = object  # type: ignore[assignment,misc]
     Twist = None  # type: ignore[assignment]
+    TransformStamped = None  # type: ignore[assignment]
+    TransformBroadcaster = None  # type: ignore[assignment]
     Odometry = None  # type: ignore[assignment]
     Imu = None  # type: ignore[assignment]
     PointCloud2 = None  # type: ignore[assignment]
@@ -787,6 +790,7 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         self.declare_parameter("servo_acc", 50)
         self.declare_parameter("invert_servo_dir", False)
         self.declare_parameter("external_mount_driver", True)
+        self.declare_parameter("publish_camera_tf", False)
         self.declare_parameter("force_dry_run", False)
         self.declare_parameter("max_pan_deg", 85.0)
         self.declare_parameter("max_pan_speed_rad_s", 2.4)
@@ -843,6 +847,11 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         max_collect_w = float(self.get_parameter("max_collectible_width_m").value)
 
         self.external_mount_driver = bool(self.get_parameter("external_mount_driver").value)
+        self.publish_camera_tf = bool(self.get_parameter("publish_camera_tf").value)
+        self._cam_x_mount_m = float(self.get_parameter("camera_x_mount_m").value)
+        self._cam_y_mount_m = float(self.get_parameter("camera_y_mount_m").value)
+        self._cam_z_mount_m = float(self.get_parameter("camera_z_mount_m").value)
+        self.tf_broadcaster = TransformBroadcaster(self) if self.publish_camera_tf else None
         self._ext_pan_rad: float = 0.0
         self._ext_pan_moving: bool = False
         self.driver = SimPanServo(
@@ -1055,6 +1064,21 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         mount_msg.pan_angle_rad = float(servo_state.pan_angle_rad)
         mount_msg.is_pan_moving = bool(servo_state.is_pan_moving)
         self.mount_pub.publish(mount_msg)
+
+        if self.tf_broadcaster is not None:
+            tf_msg = TransformStamped()
+            tf_msg.header.stamp = now_clock.to_msg()
+            tf_msg.header.frame_id = "base_link"
+            tf_msg.child_frame_id = "camera_link"
+            tf_msg.transform.translation.x = self._cam_x_mount_m
+            tf_msg.transform.translation.y = self._cam_y_mount_m
+            tf_msg.transform.translation.z = self._cam_z_mount_m
+            half_pan = 0.5 * float(servo_state.pan_angle_rad)
+            tf_msg.transform.rotation.x = 0.0
+            tf_msg.transform.rotation.y = 0.0
+            tf_msg.transform.rotation.z = math.sin(half_pan)
+            tf_msg.transform.rotation.w = math.cos(half_pan)
+            self.tf_broadcaster.sendTransform(tf_msg)
 
     def _pack_pointcloud2(self, pts: Sequence[Tuple[float, float, float]]) -> PointCloud2:
         header = Header()

@@ -367,7 +367,9 @@ class ReverseGateNode(Node):  # type: ignore[misc]
         )
         self.create_subscription(Twist, "/cmd_vel_nav", self._cmd_cb, 10)
         self.create_subscription(Odometry, "/odom", self._odom_cb, 10)
-        self.create_subscription(OccupancyGrid, "/local_costmap/costmap", self._costmap_cb, 10)
+        self.create_subscription(
+            OccupancyGrid, "/local_costmap/costmap", self._costmap_cb, auto_mode_qos
+        )
         self.create_subscription(MountPoseState, "/usv/camera_mount_state", self._mount_cb, 20)
         self.create_subscription(Bool, "/usv/auto_mode", self._auto_cb, auto_mode_qos)
         self.create_subscription(Bool, "/usv/person_alert", self._alert_cb, 10)

@@ -150,6 +150,7 @@ def generate_launch_description() -> LaunchDescription:
             parameters=[{
                 'use_sim_time': use_sim_time,
                 'external_mount_driver': False,
+                'publish_camera_tf': True,
                 'force_dry_run': True,
                 'enable_standalone_sweep': False,
             }],

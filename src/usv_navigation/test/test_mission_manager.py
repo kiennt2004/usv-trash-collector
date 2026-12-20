@@ -347,3 +347,51 @@ def test_mission_manager_shore_emergency_and_timer_freeze_on_person_alert() -> N
     mgr._tick()  # 10s trôi qua trong lúc person_alert -> timer phải được cộng bù đóng băng
     assert mgr.state == STATE_SCAN_360
     assert mgr._scan360_step_cmd_sec > cmd_sec_before + 9.0
+
+
+def test_mission_manager_anti_orbiting_cancels_stalled_cstar_and_stage2_goals() -> None:
+    """Kiểm chứng chống lượn vòng: >12s không giảm >=0.25m hủy waypoint C* và khóa IACO 60s."""
+    mgr = _MissionManagerHarness(parameter_overrides={"load_existing_heatmap": False})
+    mgr.set_sim_time(1.0)
+    mgr._odom_cb(_odom_at(2.0, 0.0))
+    mgr._tick()
+    mgr.set_sim_time(2.6)
+    mgr._tick()
+    assert mgr.state == STATE_PHASE1_CSTAR
+
+    # 1. Ở C*: gửi goal tới (8.0, 0.0), giữ tàu lượn vòng quanh bán kính cũ suốt 12.5s -> tự hủy goal
+    mgr.set_sim_time(3.0)
+    mgr._send_nav_goal(8.0, 0.0, 0.0)
+    assert mgr._goal_in_flight is True
+    mgr.set_sim_time(15.5)
+    mgr._tick()
+    assert mgr._goal_in_flight is False
+
+    # 2. Ở Stage 2: lượn vòng > 12s -> thoát Stage 2 & gắn vùng cấm UNREACHABLE 60s
+    mgr._mount_cb(MountPoseState(pan_angle_rad=0.0, is_pan_moving=False))
+    trash = DetectedObject(
+        class_id=DetectedObject.CLASS_TRASH,
+        track_id=88,
+        x_m=3.0,
+        y_m=0.0,
+        width_plane_m=0.10,
+        range_valid=True,
+        size_valid=True,
+    )
+    for ts in (16.0, 16.1):
+        mgr.set_sim_time(ts)
+        env = EnvironmentState()
+        env.header.stamp = BuiltinTime(sec=int(ts), nanosec=int((ts % 1.0) * 1e9))
+        env.objects = [trash]
+        mgr._env_cb(env)
+
+    mgr.set_sim_time(16.2)
+    mgr._tick()
+    mgr._tick()
+    assert mgr.state == STATE_STAGE2_COLLECT
+    assert mgr._goal_in_flight is True
+
+    mgr.set_sim_time(28.5)
+    mgr._tick()
+    assert mgr.state == STATE_PHASE1_CSTAR
+    assert mgr.trash_registry.get_stage2_targets()[0] == []

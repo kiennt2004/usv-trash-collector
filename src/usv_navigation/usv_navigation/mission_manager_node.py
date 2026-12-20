@@ -467,6 +467,10 @@ class _MissionManagerCoreMixin:
         self._cancel_requested: bool = False
         self._last_goal_status: Optional[int] = None
         self._last_goal_sent_sec: float = 0.0
+        self._active_goal_xy: Optional[Tuple[float, float]] = None
+        self._goal_best_dist_m: float = math.inf
+        self._goal_best_dist_sec: float = 0.0
+        self._goal_started_sec: float = 0.0
         self._active_waypoint_queue: List[Tuple[float, float, float]] = []
         self._active_trash_uid: Optional[int] = None
         self._active_target_sent_xy: Optional[Tuple[float, float]] = None
@@ -939,6 +943,14 @@ class _MissionManagerCoreMixin:
         self._cancel_requested = False
         self._last_goal_status = None
         self._last_goal_sent_sec = self._now_sec()
+        self._active_goal_xy = (float(gx), float(gy))
+        self._goal_started_sec = self._last_goal_sent_sec
+        self._goal_best_dist_sec = self._last_goal_sent_sec
+        self._goal_best_dist_m = (
+            math.hypot(float(gx) - self.robot_pose[0], float(gy) - self.robot_pose[1])
+            if self.robot_pose is not None
+            else math.inf
+        )
         future = self._nav_client.send_goal_async(goal_msg)
         future.add_done_callback(lambda fut, s=seq: self._on_goal_response(fut, s))
         return seq
@@ -1041,6 +1053,8 @@ class _MissionManagerCoreMixin:
             if self._scan360_settled_since_sec is not None:
                 self._scan360_settled_since_sec += dt_f
             self._last_patrol_pan_switch_sec += dt_f
+            self._goal_best_dist_sec += dt_f
+            self._goal_started_sec += dt_f
         self._safety_freeze_last_sec = now_sec
 
     def _auto_mode_cb(self, msg: Bool) -> None:
@@ -1096,6 +1110,34 @@ class _MissionManagerCoreMixin:
         if bool(msg.data):
             self._abort_stage2_target_as_unreachable("Cổng lùi khóa /usv/reverse_blocked")
 
+    def _check_goal_orbit_watchdog(self, now_sec: float) -> bool:
+        """Hủy goal nếu tàu lượn vòng (>= 12s không giảm >= 0.25m) hoặc quá 30s."""
+        if not self._goal_in_flight or self._active_goal_xy is None or self.robot_pose is None:
+            return False
+        d_cur = math.hypot(
+            self._active_goal_xy[0] - self.robot_pose[0],
+            self._active_goal_xy[1] - self.robot_pose[1],
+        )
+        if d_cur <= self._goal_best_dist_m - 0.25:
+            self._goal_best_dist_m = d_cur
+            self._goal_best_dist_sec = now_sec
+            return False
+
+        no_progress = (now_sec - self._goal_best_dist_sec) >= 12.0
+        timed_out = (now_sec - self._goal_started_sec) >= 30.0
+        if not (no_progress or timed_out):
+            return False
+
+        if self.state == STATE_STAGE2_COLLECT:
+            self._abort_stage2_target_as_unreachable("Chống Orbiting Stage 2")
+        else:
+            self.get_logger().warn(
+                f"Chống Orbiting ({self.state}): bỏ qua waypoint kẹt ({self._active_goal_xy[0]:.2f}, "
+                f"{self._active_goal_xy[1]:.2f}), chuyển waypoint kế tiếp."
+            )
+            self._cancel_active_nav_goal()
+        return True
+
     def _tick(self) -> None:
         self.state_pub.publish(String(data=self.state))
 
@@ -1114,6 +1156,8 @@ class _MissionManagerCoreMixin:
             return
 
         self.trash_registry.prune_stale(now_sec)
+        if self._check_goal_orbit_watchdog(now_sec):
+            return
 
         if self.state == STATE_WAIT_NAV2:
             if not self._nav_client.server_is_ready():

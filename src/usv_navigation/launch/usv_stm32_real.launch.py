@@ -144,7 +144,7 @@ def generate_launch_description() -> LaunchDescription:
             name='controller_server',
             output='screen',
             parameters=[params_file, {'use_sim_time': False}],
-            remappings=[('cmd_vel', '/cmd_vel_nav')],
+            remappings=[('cmd_vel', '/cmd_vel_nav'), ('/cmd_vel', '/cmd_vel_nav')],
             condition=IfCondition(use_mppi),
         ),
         Node(
@@ -190,7 +190,7 @@ def generate_launch_description() -> LaunchDescription:
             name='behavior_server',
             output='screen',
             parameters=[params_file, {'use_sim_time': False}],
-            remappings=[('cmd_vel', '/cmd_vel_nav')],
+            remappings=[('cmd_vel', '/cmd_vel_nav'), ('/cmd_vel', '/cmd_vel_nav')],
             condition=IfCondition(enable_nav2),
         ),
         Node(

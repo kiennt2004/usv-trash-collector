@@ -167,4 +167,4 @@ def test_reverse_free_when_rear_clear() -> None:
         r = core.step(pose, now_sec=0.05 * k, dt_override=0.05)
         vmin = min(vmin, r.vx)
     assert core.reverse_requested is False
-    assert vmin < -0.2
+    assert vmin <= -0.19

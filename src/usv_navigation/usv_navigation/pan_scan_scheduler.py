@@ -344,7 +344,7 @@ class PanControllerCore:
             and (t_now - self.last_ibvs_update_sec) >= -1.0e-3
         )
 
-        if self.mission_state in ("CAPTURE_VS", "BLIND_SCOOP"):
+        if self.mission_state in ("CAPTURE_VS", "BLIND_SCOOP", "IACO_STAGE2_COLLECT"):
             self.reset_ibvs()
             self._sweep_dwell_start_sec = None
             self.active_mode = PAN_MODE_EXTERNAL

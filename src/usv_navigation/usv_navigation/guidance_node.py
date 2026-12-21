@@ -121,7 +121,7 @@ class GuidanceNode(Node):  # type: ignore[misc]
         self.declare_parameter("goal_decel_dist_m", 0.80)
 
         self.declare_parameter("v_cruise", 0.65)
-        self.declare_parameter("v_rev_max", 0.32)
+        self.declare_parameter("v_rev_max", 0.20)
         self.declare_parameter("r_min", 0.28)
         self.declare_parameter("kappa_thresh", 0.90)
         self.declare_parameter("v_curvature_min", 0.15)

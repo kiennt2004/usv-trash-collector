@@ -8,7 +8,7 @@ Cầu nối MAVLink 2 nhẹ giữa Raspberry Pi 5 (ROS 2 Jazzy) và STM32F407G-D
     chuyển sang FRD (`mc.r = -norm_w * 1000`), gửi `MANUAL_CONTROL` ở `20 Hz`
     (kèm `auto_on_start = False`, `/usv/auto_mode` + `/usv/set_arm` bật/tắt `ARM`,
     `/usv/person_alert` & `/usv/env_state.person_alert` ép `buttons=0, x=0, r=0` và chốt khóa).
-  - Nhận `/camera/pan_cmd_deg` (`Float32` độ) hoặc `/usv/mission_pan_cmd` (`Float32` rad) ->
+  - Nhận `/camera/pan_cmd_deg` (`Float32` độ) từ `camera_pan_bridge_node` ->
     kẹp `[-85°..+85°]` (Arducam B0283 / GH-S37D), nội suy `90°/s`,
     map theo `(pan_sign * pan_deg / 90.0) * 1000` ra `[-944..+944]`,
     và là nguồn duy nhất phát `/usv/camera_mount_state` + TF động `base_link -> camera_link`.
@@ -421,7 +421,6 @@ class Stm32MavlinkBridgeNode(Node):  # type: ignore[misc]
         )
         self.create_subscription(Twist, "/cmd_vel", self._cmd_vel_cb, 10)
         self.create_subscription(Float32, "/camera/pan_cmd_deg", self._pan_cmd_deg_cb, 10)
-        self.create_subscription(Float32, "/usv/mission_pan_cmd", self._pan_cmd_cb, 10)
         self.create_subscription(Bool, "/usv/auto_mode", self._auto_mode_cb, auto_mode_qos)
         self.create_subscription(Bool, "/usv/emergency_stop", self._estop_cb, 10)
         self.create_subscription(Bool, "/usv/person_alert", self._person_alert_cb, 10)

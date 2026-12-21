@@ -999,8 +999,11 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
 
     def _env_cb(self, msg: EnvironmentState) -> None:
         now_sec = self._now_sec()
-        if bool(getattr(msg, "person_alert", False)):
-            self.person_alert_pub.publish(Bool(data=True))
+        alert_now = bool(getattr(msg, "person_alert", False))
+        alert_prev = bool(getattr(self, "_last_person_alert", False))
+        if alert_now or alert_prev:
+            self.person_alert_pub.publish(Bool(data=alert_now))
+        self._last_person_alert = alert_now
         res = self.perception.ingest_env_state(msg, now_sec)
         if res.emergency_stop:
             self._publish_emergency_zero_twist()

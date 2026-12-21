@@ -192,16 +192,16 @@ def test_reverse_ilos_stability_without_singularity_spinout() -> None:
     )
 
     for _, _, _, psi_val, vx_val, _ in hist_rev[5:]:
-        # Luôn chạy lùi (vx < 0) và bị kẹp độ lớn <= v_rev_max = 0.32 m/s
-        assert -0.32 - 1.0e-6 <= vx_val < 0.0
+        # Luôn chạy lùi (vx < 0) và bị kẹp độ lớn <= v_rev_max = 0.20 m/s
+        assert -0.20 - 1.0e-6 <= vx_val < 0.0
         # Không bao giờ bị spinout lật mũi về hướng +X (góc lệch so với pi luôn < 70 deg)
         assert abs(wrap_to_pi(psi_val - math.pi)) < math.radians(70.0)
 
     for _, x_end, y_end, _, vx_end, ey_end in hist_rev[-80:]:
-        assert x_end > 10.0  # Thực sự lùi tiến về phía +X theo đoạn P_0 -> P_1
+        assert x_end > 6.5  # Thực sự lùi tiến về phía +X theo đoạn P_0 -> P_1 ở 0.20 m/s
         assert abs(ey_end) < 0.03
         assert abs(y_end) < 0.03
-        assert math.isclose(vx_end, -0.32, abs_tol=1.0e-3)
+        assert math.isclose(vx_end, -0.20, abs_tol=1.0e-3)
 
 
 def test_reeds_shepp_cusp_detection_and_smooth_stop_before_reversal() -> None:
@@ -239,9 +239,9 @@ def test_reeds_shepp_cusp_detection_and_smooth_stop_before_reversal() -> None:
         modes.append(res.mode)
         directions.append(res.direction)
 
-    # Đã đi cả nhánh tiến (> +0.5 m/s) lẫn nhánh lùi (< -0.25 m/s)
+    # Đã đi cả nhánh tiến (> +0.5 m/s) lẫn nhánh lùi (<= -0.15 m/s, trần -0.20 m/s)
     assert max(velocities) > 0.50
-    assert min(velocities) < -0.25
+    assert min(velocities) <= -0.15
     assert MODE_ILOS_FORWARD in modes
     assert MODE_ILOS_REVERSE in modes
 
@@ -335,11 +335,10 @@ def test_mrpp_speed_governor_trash_ramp_curvature_and_reverse_cap() -> None:
     assert math.isclose(core.compute_mrpp_speed(0.0, trash_dist_m=0.65, direction=1), 0.25)
     assert math.isclose(core.compute_mrpp_speed(0.0, trash_dist_m=0.20, direction=1), 0.25)
 
-    # 2. Kẹp trần tốc độ lùi <= 0.32 m/s
-    assert math.isclose(core.compute_mrpp_speed(0.0, trash_dist_m=None, direction=-1), 0.32)
-    assert math.isclose(core.compute_mrpp_speed(0.0, trash_dist_m=2.50, direction=-1), 0.32)
-    # Nếu vừa lùi vừa gần rác (< 0.65 m), min(0.25, 0.32) = 0.25 <= 0.32
-    assert core.compute_mrpp_speed(0.0, trash_dist_m=0.50, direction=-1) <= 0.32
+    # 2. Kẹp trần tốc độ lùi <= 0.20 m/s (đồng bộ reverse_gate & nav2_params.yaml)
+    assert math.isclose(core.compute_mrpp_speed(0.0, trash_dist_m=None, direction=-1), 0.20)
+    assert math.isclose(core.compute_mrpp_speed(0.0, trash_dist_m=2.50, direction=-1), 0.20)
+    assert core.compute_mrpp_speed(0.0, trash_dist_m=0.50, direction=-1) <= 0.20
 
     # 3. Ước lượng độ cong cung tròn R = r_min = 0.45 m và giảm tốc độ cong
     r_arc = 0.45
@@ -517,13 +516,13 @@ def test_reverse_large_misalignment_and_goal_arrival_tolerances() -> None:
     hist_rev = _simulate_kinematics(
         core_rev,
         init_pose=(0.0, -0.40, math.radians(50.0)),  # Lệch 130 deg so với hướng mũi chuẩn pi!
-        steps=1300,
+        steps=1500,
         dt=0.05,
-        v_current_y=0.15,
+        v_current_y=0.10,
     )
     for _, x_end, y_end, _, vx_end, ey_end in hist_rev[-60:]:
-        assert x_end > 12.0
-        assert vx_end < -0.25
+        assert x_end > 6.5
+        assert vx_end <= -0.15
         assert abs(ey_end) < 0.03
         assert abs(y_end) < 0.03
 

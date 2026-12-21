@@ -131,7 +131,7 @@ class GuidanceConfig:
 
     # 3. MRPP Speed Governor & nén sóng mũi (Fn << 0.1)
     v_cruise: float = 0.75
-    v_rev_max: float = 0.32
+    v_rev_max: float = 0.20
     r_min: float = 0.28
     kappa_thresh: float = 0.90
     v_curvature_min: float = 0.15
@@ -546,7 +546,7 @@ class GuidanceLawCore:
             (kẹp dưới tại `v_curvature_min = 0.15 m/s`).
           - Giảm tốc tuyến tính nén sóng mũi (`Fn << 0.1`) từ `d_decel_start_m = 2.2 m`
             (`v_cruise = 0.75 m/s`) xuống `d_capture_zone_m = 0.65 m` (`v_capture = 0.25 m/s`).
-          - Kẹp trần theo chiều chuyển động: `0.75 m/s` (tiến) hoặc `0.32 m/s` (lùi).
+          - Kẹp trần theo chiều chuyển động: `0.75 m/s` (tiến) hoặc `0.20 m/s` (lùi).
         """
         v_limit = self.config.v_cruise if direction >= 0 else self.config.v_rev_max
         kappa = abs(sanitize_finite(abs_kappa, 0.0))

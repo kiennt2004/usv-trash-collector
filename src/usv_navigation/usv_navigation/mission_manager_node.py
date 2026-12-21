@@ -1375,12 +1375,8 @@ class _MissionManagerCoreMixin:
                     self._cancel_active_nav_goal()
                 else:
                     # Liên tục phát vị trí EMA mới nhất lên /usv/target_trash_pose cho guidance_node
+                    # (giữ khóa cổ xoay tại 0.0° đã đặt khi khởi phát goal Stage 2)
                     self._publish_target_trash_lock(rec.x_map, rec.y_map)
-                    bearing = math.atan2(
-                        rec.y_map - self.robot_pose[1], rec.x_map - self.robot_pose[0]
-                    )
-                    rel_pan = wrap_to_pi(bearing - self.robot_pose[2])
-                    self._publish_pan_cmd(rel_pan)
 
                     # Tái lập Goal động nếu mảnh rác trôi > target_drift_replan_m (0.25 m)
                     if self._active_target_sent_xy is not None:

@@ -263,6 +263,38 @@ class CoverageGrid:
         self._skipped_cells[cell] = float(now_sec) + max(0.1, float(duration_sec))
         return cell
 
+    def has_active_skipped_cells(self) -> bool:
+        """Trả về True nếu vẫn còn ô tạm khóa 60s chưa hết hạn."""
+        return bool(self._skipped_cells)
+
+    def has_unvisited_behind_skipped(self, start_cell: Cell) -> bool:
+        """
+        Kiểm tra BFS xem nếu tạm bỏ qua các ô `_skipped_cells` (giữ nguyên bờ/costmap),
+        từ `start_cell` còn đường tới ít nhất một ô `CELL_UNVISITED` khác hay không.
+        """
+        if not self._skipped_cells:
+            return False
+        if not self.in_bounds(start_cell[0], start_cell[1]):
+            return False
+        seen: Set[Cell] = {start_cell}
+        q: deque[Cell] = deque([start_cell])
+        while q:
+            cx, cy = q.popleft()
+            if self.cells[cy][cx] == CELL_UNVISITED:
+                return True
+            for dx, dy in ((-1, 0), (1, 0), (0, 1), (0, -1)):
+                nx, ny = cx + dx, cy + dy
+                if not self.in_bounds(nx, ny):
+                    continue
+                nb = (nx, ny)
+                if nb in seen:
+                    continue
+                if self.cells[ny][nx] == CELL_BLOCKED and nb not in self._skipped_cells:
+                    continue
+                seen.add(nb)
+                q.append(nb)
+        return False
+
     def prune_skipped_cells(self, now_sec: float) -> int:
         """Mở khóa lại các ô bị bỏ qua đã hết hạn `60 s` về `CELL_UNVISITED`."""
         expired = [c for c, exp_t in self._skipped_cells.items() if float(now_sec) > exp_t]
@@ -1050,6 +1082,17 @@ class CStarCoveragePlanner:
                 waypoints_world=self._cells_to_world_waypoints(best_path),
                 coverage_ratio=self.grid.coverage_ratio(self.start_cell),
                 target_cell=best_path[-1],
+            )
+
+        # Nếu vẫn còn ô chưa phủ nằm phía sau các ô tạm khóa 60s thì tạm chờ hết hạn khóa
+        # thay vì kết thúc sớm Pha 1 C*.
+        if self.grid.has_unvisited_behind_skipped(cur):
+            return CStarStepResult(
+                action=ACTION_PAUSED,
+                path_cells=[],
+                waypoints_world=[],
+                coverage_ratio=self.grid.coverage_ratio(self.start_cell),
+                target_cell=None,
             )
 
         # Không còn nút chưa phủ nào có thể tiếp cận -> Hoàn thành 100% Pha 1!

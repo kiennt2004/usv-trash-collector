@@ -319,3 +319,27 @@ def test_next_leg_auto_advance_false_and_two_way_sync_costmap() -> None:
     costmap[1][3] = 0
     planner.sync_costmap(costmap, origin_xy=(0.0, 0.0), resolution=1.0, lethal_threshold=200)
     assert grid.is_unvisited((3, 1)) is True
+
+
+def test_cstar_waits_instead_of_completing_when_skipped_cell_blocks_unvisited() -> None:
+    """Không trả về ACTION_COMPLETE nếu vẫn còn ô chưa phủ phía sau ô tạm khóa 60s."""
+    from usv_navigation.cstar_coverage import ACTION_PAUSED
+
+    grid = CoverageGrid(
+        CoverageGridConfig(x_min=0.0, x_max=3.0, y_min=0.0, y_max=1.0, cell_size_m=1.0)
+    )
+    planner = CStarCoveragePlanner(grid, CStarConfig(sweep_axis="x", sensor_radius_m=2.0))
+    planner.initialize((0.5, 0.5))
+    # (0,0) đã phủ, (1,0) bị khóa tạm 60s, (2,0) chưa phủ -> phải tạm chờ thay vì COMPLETE
+    grid.mark_cell_unreachable(1.5, 0.5, duration_sec=60.0, now_sec=10.0)
+    assert grid.has_active_skipped_cells() is True
+    assert grid.has_unvisited_behind_skipped((0, 0)) is True
+
+    res = planner.next_step(auto_advance=False)
+    assert res.action == ACTION_PAUSED
+
+    # Khi hết hạn 60s -> prune mở lại (1,0) và C* tiếp tục quét (1,0) -> (2,0)
+    grid.prune_skipped_cells(71.0)
+    assert grid.has_active_skipped_cells() is False
+    res2 = planner.next_step(auto_advance=False)
+    assert res2.target_cell == (1, 0)

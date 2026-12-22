@@ -13,74 +13,72 @@ LAUNCH_DIR = PKG_ROOT / "launch"
 
 
 def _ensure_launch_stubs(monkeypatch: Any) -> Dict[str, Any]:
-    """Cài stub nhẹ cho `ament_index_python`, `launch`, `launch_ros` khi chạy ngoài ROS 2."""
+    """Cài stub nhẹ cho `ament_index_python`, `launch`, `launch_ros` (kể cả khi đã source ROS 2)."""
     captured_nodes: list[dict[str, Any]] = []
 
-    if "ament_index_python.packages" not in sys.modules:
-        ament_mod = types.ModuleType("ament_index_python")
-        ament_pkg = types.ModuleType("ament_index_python.packages")
+    ament_mod = types.ModuleType("ament_index_python")
+    ament_pkg = types.ModuleType("ament_index_python.packages")
 
-        class PackageNotFoundError(Exception):
-            pass
+    class PackageNotFoundError(Exception):
+        pass
 
-        def get_package_share_directory(pkg_name: str) -> str:
-            if pkg_name == "usv_navigation":
-                return str(PKG_ROOT)
-            return str(PKG_ROOT.parent / pkg_name)
+    def get_package_share_directory(pkg_name: str) -> str:
+        if pkg_name == "usv_navigation":
+            return str(PKG_ROOT)
+        return str(PKG_ROOT.parent / pkg_name)
 
-        ament_pkg.PackageNotFoundError = PackageNotFoundError  # type: ignore[attr-defined]
-        ament_pkg.get_package_share_directory = get_package_share_directory  # type: ignore[attr-defined]
-        monkeypatch.setitem(sys.modules, "ament_index_python", ament_mod)
-        monkeypatch.setitem(sys.modules, "ament_index_python.packages", ament_pkg)
+    ament_pkg.PackageNotFoundError = PackageNotFoundError  # type: ignore[attr-defined]
+    ament_pkg.get_package_share_directory = get_package_share_directory  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "ament_index_python", ament_mod)
+    monkeypatch.setitem(sys.modules, "ament_index_python.packages", ament_pkg)
 
-    if "launch" not in sys.modules:
-        launch_mod = types.ModuleType("launch")
-        launch_actions = types.ModuleType("launch.actions")
-        launch_conds = types.ModuleType("launch.conditions")
-        launch_sources = types.ModuleType("launch.launch_description_sources")
-        launch_subs = types.ModuleType("launch.substitutions")
-        launch_ros = types.ModuleType("launch_ros")
-        launch_ros_actions = types.ModuleType("launch_ros.actions")
+    launch_mod = types.ModuleType("launch")
+    launch_actions = types.ModuleType("launch.actions")
+    launch_conds = types.ModuleType("launch.conditions")
+    launch_sources = types.ModuleType("launch.launch_description_sources")
+    launch_subs = types.ModuleType("launch.substitutions")
+    launch_ros = types.ModuleType("launch_ros")
+    launch_ros_actions = types.ModuleType("launch_ros.actions")
 
-        class _BaseObj:
-            def __init__(self, *args: Any, **kwargs: Any) -> None:
-                self.args = args
-                self.kwargs = kwargs
+    class _BaseObj:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            self.args = args
+            self.kwargs = kwargs
 
-        class LaunchDescription(_BaseObj):
-            def __init__(self, entities: Any = None) -> None:
-                super().__init__(entities=entities)
-                self.entities = list(entities or [])
+    class LaunchDescription(_BaseObj):
+        def __init__(self, entities: Any = None) -> None:
+            super().__init__(entities=entities)
+            self.entities = list(entities or [])
 
-        class Node(_BaseObj):
-            def __init__(self, **kwargs: Any) -> None:
-                super().__init__(**kwargs)
-                captured_nodes.append(kwargs)
+    class Node(_BaseObj):
+        def __init__(self, **kwargs: Any) -> None:
+            super().__init__(**kwargs)
+            captured_nodes.append(kwargs)
 
-        for name in (
-            "DeclareLaunchArgument",
-            "IncludeLaunchDescription",
-            "SetEnvironmentVariable",
-            "TimerAction",
-        ):
-            setattr(launch_actions, name, type(name, (_BaseObj,), {}))
+    for name in (
+        "DeclareLaunchArgument",
+        "IncludeLaunchDescription",
+        "SetEnvironmentVariable",
+        "TimerAction",
+    ):
+        setattr(launch_actions, name, type(name, (_BaseObj,), {}))
 
-        launch_conds.IfCondition = type("IfCondition", (_BaseObj,), {})  # type: ignore[attr-defined]
-        launch_sources.PythonLaunchDescriptionSource = type(  # type: ignore[attr-defined]
-            "PythonLaunchDescriptionSource", (_BaseObj,), {}
-        )
-        launch_subs.LaunchConfiguration = type("LaunchConfiguration", (_BaseObj,), {})  # type: ignore[attr-defined]
-        launch_subs.PythonExpression = type("PythonExpression", (_BaseObj,), {})  # type: ignore[attr-defined]
-        launch_mod.LaunchDescription = LaunchDescription  # type: ignore[attr-defined]
-        launch_ros_actions.Node = Node  # type: ignore[attr-defined]
+    launch_conds.IfCondition = type("IfCondition", (_BaseObj,), {})  # type: ignore[attr-defined]
+    launch_sources.PythonLaunchDescriptionSource = type(  # type: ignore[attr-defined]
+        "PythonLaunchDescriptionSource", (_BaseObj,), {}
+    )
+    launch_subs.LaunchConfiguration = type("LaunchConfiguration", (_BaseObj,), {})  # type: ignore[attr-defined]
+    launch_subs.PythonExpression = type("PythonExpression", (_BaseObj,), {})  # type: ignore[attr-defined]
+    launch_mod.LaunchDescription = LaunchDescription  # type: ignore[attr-defined]
+    launch_ros_actions.Node = Node  # type: ignore[attr-defined]
 
-        monkeypatch.setitem(sys.modules, "launch", launch_mod)
-        monkeypatch.setitem(sys.modules, "launch.actions", launch_actions)
-        monkeypatch.setitem(sys.modules, "launch.conditions", launch_conds)
-        monkeypatch.setitem(sys.modules, "launch.launch_description_sources", launch_sources)
-        monkeypatch.setitem(sys.modules, "launch.substitutions", launch_subs)
-        monkeypatch.setitem(sys.modules, "launch_ros", launch_ros)
-        monkeypatch.setitem(sys.modules, "launch_ros.actions", launch_ros_actions)
+    monkeypatch.setitem(sys.modules, "launch", launch_mod)
+    monkeypatch.setitem(sys.modules, "launch.actions", launch_actions)
+    monkeypatch.setitem(sys.modules, "launch.conditions", launch_conds)
+    monkeypatch.setitem(sys.modules, "launch.launch_description_sources", launch_sources)
+    monkeypatch.setitem(sys.modules, "launch.substitutions", launch_subs)
+    monkeypatch.setitem(sys.modules, "launch_ros", launch_ros)
+    monkeypatch.setitem(sys.modules, "launch_ros.actions", launch_ros_actions)
 
     return {"nodes": captured_nodes}
 

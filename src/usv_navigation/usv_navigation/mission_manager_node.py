@@ -454,6 +454,7 @@ class _MissionManagerCoreMixin:
         self.current_pan_rad: float = 0.0
         self.is_pan_moving: bool = False
         self._mount_history: deque[Tuple[float, float, bool]] = deque(maxlen=150)
+        self._odom_history: deque[Tuple[float, float, float, float]] = deque(maxlen=150)
         self.latest_costmap: Optional[OccupancyGrid] = None
 
         # Theo dõi Goal Nav2 bất đồng bộ với bộ đếm thế hệ _goal_seq chống callback cũ ghi đè
@@ -465,6 +466,9 @@ class _MissionManagerCoreMixin:
         self._goal_in_flight: bool = False
         self._goal_handle: Any = None
         self._cancel_requested: bool = False
+        self._cancel_pending: bool = False
+        self._cancel_pending_since_sec: float = 0.0
+        self._waiting_skipped_logged: bool = False
         self._last_goal_status: Optional[int] = None
         self._last_goal_sent_sec: float = 0.0
         self._active_goal_xy: Optional[Tuple[float, float]] = None
@@ -687,6 +691,16 @@ class _MissionManagerCoreMixin:
         self.robot_pose = (float(p.x), float(p.y), float(yaw))
 
         now_sec = self._now_sec()
+        stamp_sec = (
+            float(msg.header.stamp.sec) + float(msg.header.stamp.nanosec) * 1.0e-9
+            if hasattr(msg, "header") and hasattr(msg.header, "stamp")
+            else 0.0
+        )
+        ts = stamp_sec if stamp_sec > 0.0 else now_sec
+        if self._odom_history and ts < self._odom_history[-1][0]:
+            self._odom_history.clear()
+        self._odom_history.append((ts, float(p.x), float(p.y), float(yaw)))
+
         # Cập nhật ô đã đi qua trên CoverageGrid & kiểm tra rác vừa chui vào miệng rổ
         if self.state != STATE_WAIT_NAV2:
             self.cstar.update_observation(
@@ -742,6 +756,33 @@ class _MissionManagerCoreMixin:
                 ratio = (stamp_sec - t0) / span
                 return (p0 + ratio * (p1 - p0), m0 or m1)
         return (self.current_pan_rad, self.is_pan_moving)
+
+    def _lookup_odom_at_stamp(self, stamp_sec: float) -> Optional[Tuple[float, float, float]]:
+        if self.robot_pose is None:
+            return None
+        if stamp_sec <= 0.0 or not self._odom_history:
+            return self.robot_pose
+        if stamp_sec <= self._odom_history[0][0]:
+            _, x0, y0, yaw0 = self._odom_history[0]
+            return (x0, y0, yaw0)
+        if stamp_sec >= self._odom_history[-1][0]:
+            _, x1, y1, yaw1 = self._odom_history[-1]
+            return (x1, y1, yaw1)
+        for idx in range(len(self._odom_history) - 1, 0, -1):
+            t0, x0, y0, yaw0 = self._odom_history[idx - 1]
+            t1, x1, y1, yaw1 = self._odom_history[idx]
+            if t0 <= stamp_sec <= t1:
+                span = t1 - t0
+                if span <= 1.0e-9:
+                    return (x1, y1, yaw1)
+                ratio = (stamp_sec - t0) / span
+                dyaw = wrap_to_pi(yaw1 - yaw0)
+                return (
+                    x0 + ratio * (x1 - x0),
+                    y0 + ratio * (y1 - y0),
+                    wrap_to_pi(yaw0 + ratio * dyaw),
+                )
+        return self.robot_pose
 
     def _costmap_cb(self, msg: OccupancyGrid) -> None:
         self.latest_costmap = msg
@@ -823,20 +864,22 @@ class _MissionManagerCoreMixin:
         y_m: float,
         frame_id: str,
         pan_angle_rad: Optional[float] = None,
+        robot_pose: Optional[Tuple[float, float, float]] = None,
     ) -> Optional[Tuple[float, float]]:
-        if self.robot_pose is None:
+        pose = self.robot_pose if robot_pose is None else robot_pose
+        if pose is None:
             return None
         fid = (frame_id or "camera_link").strip().lstrip("/")
         if fid in ("map", "odom"):
             return (float(x_m), float(y_m))
         if fid == "base_link":
-            return base_to_map(x_m, y_m, self.robot_pose)
+            return base_to_map(x_m, y_m, pose)
         pan_rad = self.current_pan_rad if pan_angle_rad is None else float(pan_angle_rad)
         return camera_flu_to_map(
             x_m,
             y_m,
             pan_rad,
-            self.robot_pose,
+            pose,
             cam_x_mount_m=self.cam_x_mount,
         )
 
@@ -873,15 +916,24 @@ class _MissionManagerCoreMixin:
         obs_ts = stamp_sec if stamp_sec > 0.0 else now_sec
         fid = msg.frame_id
         pan_at_capture, moving_at_capture = self._lookup_mount_at_stamp(stamp_sec)
+        pose_at_capture = self._lookup_odom_at_stamp(stamp_sec)
 
-        # 1. Cập nhật đường bờ U-Net vào CoverageGrid
+        # 1. Cập nhật đường bờ U-Net vào CoverageGrid (chỉ ghi trực tiếp khi chưa có costmap;
+        #    khi /global_costmap/costmap đã hoạt động, sync_costmap sẽ đồng bộ đảo ngược được,
+        #    tránh sai lệch góc quay lúc chụp đóng băng vĩnh viễn ô nước thành vật cản).
         shore_pts_map: List[Tuple[float, float]] = []
-        if not moving_at_capture:
+        if not moving_at_capture and self.latest_costmap is None:
             for contour in msg.shorelines:
                 if not contour.mask_valid:
                     continue
                 for pt in contour.boundary_points_m:
-                    mp = self._point_to_map(pt.x, pt.y, fid, pan_angle_rad=pan_at_capture)
+                    mp = self._point_to_map(
+                        pt.x,
+                        pt.y,
+                        fid,
+                        pan_angle_rad=pan_at_capture,
+                        robot_pose=pose_at_capture,
+                    )
                     if mp is not None:
                         shore_pts_map.append(mp)
 
@@ -889,12 +941,19 @@ class _MissionManagerCoreMixin:
         for obj in msg.objects:
             if not obj.range_valid or moving_at_capture:
                 continue
-            mp = self._point_to_map(obj.x_m, obj.y_m, fid, pan_angle_rad=pan_at_capture)
+            mp = self._point_to_map(
+                obj.x_m,
+                obj.y_m,
+                fid,
+                pan_angle_rad=pan_at_capture,
+                robot_pose=pose_at_capture,
+            )
             if mp is None:
                 continue
 
             if obj.class_id == DetectedObject.CLASS_OBSTACLE:
-                shore_pts_map.append(mp)
+                if self.latest_costmap is None:
+                    shore_pts_map.append(mp)
             elif obj.class_id == DetectedObject.CLASS_TRASH:
                 c_val = self._lookup_costmap_val(mp[0], mp[1])
                 res = self.trash_registry.observe_trash(
@@ -1049,7 +1108,13 @@ class _MissionManagerCoreMixin:
         if was_in_flight:
             self._last_goal_status = GoalStatus.STATUS_CANCELED
         if prev_handle is not None:
-            prev_handle.cancel_goal_async()
+            self._cancel_pending = True
+            self._cancel_pending_since_sec = self._now_sec()
+            cancel_fut = prev_handle.cancel_goal_async()
+            if hasattr(cancel_fut, "add_done_callback"):
+                cancel_fut.add_done_callback(lambda _fut: setattr(self, "_cancel_pending", False))
+            else:
+                self._cancel_pending = False
 
     def _publish_stop_twist(self) -> None:
         self.cmd_vel_pub.publish(Twist())
@@ -1337,6 +1402,7 @@ class _MissionManagerCoreMixin:
             auto_advance=False,
         )
         if step_res.action == ACTION_COMPLETE:
+            self._waiting_skipped_logged = False
             self._enter_phase2_stage1()
             return
 
@@ -1346,7 +1412,17 @@ class _MissionManagerCoreMixin:
         elif len(wps) == 1:
             pts_to_visit = wps
         else:
+            if (
+                hasattr(self.cstar.grid, "has_active_skipped_cells")
+                and self.cstar.grid.has_active_skipped_cells()
+                and not self._waiting_skipped_logged
+            ):
+                self._waiting_skipped_logged = True
+                self.get_logger().info(
+                    "C* đang tạm chờ ô bị khóa 60s hết hạn để tiếp tục phủ vùng nước còn lại."
+                )
             return
+        self._waiting_skipped_logged = False
 
         prev_x, prev_y, prev_yaw = self.robot_pose
         for wx, wy in pts_to_visit:
@@ -1404,6 +1480,11 @@ class _MissionManagerCoreMixin:
             else:
                 return
 
+        if self._cancel_pending:
+            if (t_now - self._cancel_pending_since_sec) < 0.80:
+                return
+            self._cancel_pending = False
+
         # Xử lý kết quả của lần tiếp cận vừa kết thúc
         if self._active_trash_uid is not None:
             uid = self._active_trash_uid
@@ -1444,16 +1525,25 @@ class _MissionManagerCoreMixin:
                 else:
                     self.get_logger().info(f"Hoàn tất thu gom & xóa cứng rác UID={uid}.")
             else:
-                if sent_xy is not None:
-                    self.trash_registry.mark_unreachable_around(
-                        sent_xy, radius_m=0.60, duration_sec=60.0, now_sec=t_now
-                    )
                 tries = self._retry_counts.get(uid, 0) + 1
                 self._retry_counts[uid] = tries
-                if tries >= self.max_retries:
-                    self.trash_registry.mark_ignored(uid)
+                elapsed_goal = t_now - self._last_goal_sent_sec
+                if tries < self.max_retries and elapsed_goal < 1.0:
                     self.get_logger().warn(
-                        f"Mảnh rác UID={uid} không tiếp cận được sau {tries} lần -> UNREACHABLE 60s."
+                        f"Goal Stage 2 cho UID={uid} bị từ chối/hủy sớm "
+                        f"({elapsed_goal:.2f}s, status={self._last_goal_status}, "
+                        f"lần {tries}/{self.max_retries}) -> Thử gửi lại!"
+                    )
+                else:
+                    if sent_xy is not None:
+                        self.trash_registry.mark_unreachable_around(
+                            sent_xy, radius_m=0.60, duration_sec=60.0, now_sec=t_now
+                        )
+                    if tries >= self.max_retries:
+                        self.trash_registry.mark_ignored(uid)
+                    self.get_logger().warn(
+                        f"Mảnh rác UID={uid} không tiếp cận được sau {tries} lần "
+                        f"(status={self._last_goal_status}) -> UNREACHABLE 60s."
                     )
 
         uids, targets_xy = self.trash_registry.get_stage2_targets()
@@ -1595,6 +1685,13 @@ class _MissionManagerCoreMixin:
 
     def _enter_phase2_stage1(self) -> None:
         self.phase1_completed = True
+        counts = self.coverage_grid.count_states()
+        total_water = counts["covered"] + counts["unvisited"]
+        ratio = (counts["covered"] / total_water * 100.0) if total_water > 0 else 100.0
+        self.get_logger().info(
+            f"Hoàn tất Pha 1 C*: phủ {counts['covered']}/{total_water} ô nước ({ratio:.1f}%), "
+            f"blocked={counts['blocked']}"
+        )
         self._save_heatmap_safely()
         self._recompute_stage1_tour()
         self.state = STATE_PHASE2_STAGE1

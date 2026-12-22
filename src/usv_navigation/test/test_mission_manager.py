@@ -264,6 +264,7 @@ def test_mission_manager_stage2_locks_pan_zero_and_scan360_stationary() -> None:
     trash = DetectedObject(
         class_id=DetectedObject.CLASS_TRASH,
         track_id=11,
+        confidence=0.90,
         x_m=2.5,
         y_m=0.0,
         width_plane_m=0.10,
@@ -313,6 +314,7 @@ def test_mission_manager_shore_emergency_and_timer_freeze_on_person_alert() -> N
     trash = DetectedObject(
         class_id=DetectedObject.CLASS_TRASH,
         track_id=55,
+        confidence=0.90,
         x_m=2.5,
         y_m=0.0,
         width_plane_m=0.10,
@@ -372,6 +374,7 @@ def test_mission_manager_anti_orbiting_cancels_stalled_cstar_and_stage2_goals() 
     trash = DetectedObject(
         class_id=DetectedObject.CLASS_TRASH,
         track_id=88,
+        confidence=0.90,
         x_m=3.0,
         y_m=0.0,
         width_plane_m=0.10,
@@ -443,6 +446,7 @@ def test_stage2_scoop_overshoot_goal_and_blocks_uid23_26_livelock() -> None:
             DetectedObject(
                 class_id=DetectedObject.CLASS_TRASH,
                 track_id=track_id,
+                confidence=0.90,
                 x_m=1.06,  # 15.0 + 0.14 + 1.06 = 16.20
                 y_m=0.0,
                 width_plane_m=0.10,
@@ -472,6 +476,7 @@ def test_stage2_scoop_overshoot_goal_and_blocks_uid23_26_livelock() -> None:
         DetectedObject(
             class_id=DetectedObject.CLASS_TRASH,
             track_id=27,
+            confidence=0.90,
             x_m=1.06,
             y_m=0.0,
             width_plane_m=0.10,
@@ -543,3 +548,58 @@ def test_cstar_skip_waypoint_585_m135_and_reverse_blocked_2_5s() -> None:
     mgr._tick()
     assert mgr._goal_in_flight is True and mgr._active_goal_xy is not None
     assert math.hypot(mgr._active_goal_xy[0] - 5.85, mgr._active_goal_xy[1] - (-1.35)) > 0.45
+
+
+def test_stage2_early_abort_retries_without_locking_unreachable() -> None:
+    """Goal Stage 2 bị hủy/từ chối sớm (< 1.0s) ở lần 1 phải thử lại, không khóa UNREACHABLE 60s."""
+    from usv_navigation.mission_manager_node import GoalStatus
+
+    mgr = _MissionManagerHarness(parameter_overrides={"load_existing_heatmap": False})
+    mgr.set_sim_time(1.0)
+    mgr._odom_cb(_odom_at(2.0, 0.0))
+    mgr._tick()
+    mgr.set_sim_time(2.6)
+    mgr._tick()
+
+    mgr._mount_cb(MountPoseState(pan_angle_rad=0.0, is_pan_moving=False))
+    trash = DetectedObject(
+        class_id=DetectedObject.CLASS_TRASH,
+        track_id=91,
+        confidence=0.90,
+        x_m=1.5,
+        y_m=0.0,
+        width_plane_m=0.10,
+        range_valid=True,
+        size_valid=True,
+    )
+    for ts in (2.7, 2.8):
+        mgr.set_sim_time(ts)
+        env = EnvironmentState()
+        env.header.stamp = BuiltinTime(sec=int(ts), nanosec=int((ts % 1.0) * 1e9))
+        env.objects = [trash]
+        mgr._env_cb(env)
+
+    mgr.set_sim_time(2.9)
+    mgr._tick()
+    mgr._tick()
+    assert mgr.state == STATE_STAGE2_COLLECT
+    assert mgr._goal_in_flight is True
+
+    # Mô phỏng bt_navigator trả STATUS_ABORTED sớm sau 0.2s (race với cancel C*)
+    mgr._goal_in_flight = False
+    mgr._last_goal_status = GoalStatus.STATUS_ABORTED
+    mgr.set_sim_time(3.1)
+    mgr._tick()
+
+    # Lần 1 bị hủy sớm -> vẫn còn trong danh sách mục tiêu và gửi lại goal ngay!
+    assert mgr.state == STATE_STAGE2_COLLECT
+    assert mgr._goal_in_flight is True
+    assert mgr._retry_counts[mgr._active_trash_uid] == 1
+
+    # Lần 2 vẫn bị ABORTED -> mới khóa UNREACHABLE 60s
+    mgr._goal_in_flight = False
+    mgr._last_goal_status = GoalStatus.STATUS_ABORTED
+    mgr.set_sim_time(3.3)
+    mgr._tick()
+    assert mgr.trash_registry.get_stage2_targets()[0] == []
+    assert mgr.state == STATE_SCAN_360

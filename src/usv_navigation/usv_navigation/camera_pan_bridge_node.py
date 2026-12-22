@@ -288,6 +288,9 @@ class PerceptionBridgeCore:
         )
         self.temporal_memory: Dict[Tuple[int, int], Tuple[float, float, float]] = {}
         self.robot_pose_odom: Optional[Tuple[float, float, float]] = None
+        self._odom_history: Deque[Tuple[float, float, float, float]] = deque(
+            maxlen=max(10, int(self.config.pan_history_max_len))
+        )
         self.latest_pan_rad: float = 0.0
         self.latest_is_pan_moving: bool = False
         self._mount_history: Deque[Tuple[float, float, bool]] = deque(
@@ -363,13 +366,56 @@ class PerceptionBridgeCore:
             return 0
         return 1 if left_missing >= right_missing else -1
 
-    def update_odom_pose(self, x_odom: float, y_odom: float, yaw_odom: float) -> None:
-        """Cập nhật tư thế tàu `(x, y, yaw)` trên khung `odom`."""
-        self.robot_pose_odom = (
+    def update_odom_pose(
+        self,
+        x_odom: float,
+        y_odom: float,
+        yaw_odom: float,
+        timestamp_sec: Optional[float] = None,
+    ) -> None:
+        """Cập nhật tư thế tàu `(x, y, yaw)` trên khung `odom` (kèm lịch sử theo dấu thời gian)."""
+        pose = (
             sanitize_finite(x_odom, 0.0),
             sanitize_finite(y_odom, 0.0),
             sanitize_finite(yaw_odom, 0.0),
         )
+        self.robot_pose_odom = pose
+        if timestamp_sec is not None:
+            ts = sanitize_finite(timestamp_sec, 0.0)
+            if ts > 0.0:
+                if self._odom_history and ts < self._odom_history[-1][0]:
+                    self._odom_history.clear()
+                self._odom_history.append((ts, pose[0], pose[1], pose[2]))
+
+    def lookup_odom_at_stamp(self, stamp_sec: float) -> Optional[Tuple[float, float, float]]:
+        """Nội suy tuyến tính `(x, y, yaw)` tại thời điểm chụp `stamp_sec`."""
+        if self.robot_pose_odom is None:
+            return None
+        if stamp_sec <= 0.0 or not self._odom_history:
+            return self.robot_pose_odom
+        if stamp_sec <= self._odom_history[0][0]:
+            _, x0, y0, yaw0 = self._odom_history[0]
+            return (x0, y0, yaw0)
+        if stamp_sec >= self._odom_history[-1][0]:
+            _, x1, y1, yaw1 = self._odom_history[-1]
+            return (x1, y1, yaw1)
+        for idx in range(len(self._odom_history) - 1, 0, -1):
+            t0, x0, y0, yaw0 = self._odom_history[idx - 1]
+            t1, x1, y1, yaw1 = self._odom_history[idx]
+            if t0 <= stamp_sec <= t1:
+                span = t1 - t0
+                if span <= 1.0e-9:
+                    return (x1, y1, yaw1)
+                ratio = (stamp_sec - t0) / span
+                dyaw = math.atan2(math.sin(yaw1 - yaw0), math.cos(yaw1 - yaw0))
+                iyaw = yaw0 + ratio * dyaw
+                iyaw = math.atan2(math.sin(iyaw), math.cos(iyaw))
+                return (
+                    x0 + ratio * (x1 - x0),
+                    y0 + ratio * (y1 - y0),
+                    iyaw,
+                )
+        return self.robot_pose_odom
 
     def record_mount_sample(
         self,
@@ -650,74 +696,82 @@ class PerceptionBridgeCore:
         added_count = 0
         promoted_trash = 0
 
-        # A. Vật cản & rác quá khổ -> trải điểm ngang theo width_plane_m
-        for obj in getattr(msg, "objects", ()):
-            if not bool(getattr(obj, "range_valid", False)):
-                continue
-            cid = int(getattr(obj, "class_id", -1))
-            size_valid = bool(getattr(obj, "size_valid", False))
-            width_m = sanitize_finite(getattr(obj, "width_plane_m", 0.0), 0.0)
+        saved_pose = self.robot_pose_odom
+        pose_at_capture = self.lookup_odom_at_stamp(stamp_sec)
+        if pose_at_capture is not None:
+            self.robot_pose_odom = pose_at_capture
 
-            is_obstacle = cid == CLASS_OBSTACLE
-            is_oversized_trash = (
-                cid == CLASS_TRASH
-                and size_valid
-                and width_m > float(self.config.max_collectible_width_m)
-            )
-            if not (is_obstacle or is_oversized_trash):
-                continue
+        try:
+            # A. Vật cản & rác quá khổ -> trải điểm ngang theo width_plane_m
+            for obj in getattr(msg, "objects", ()):
+                if not bool(getattr(obj, "range_valid", False)):
+                    continue
+                cid = int(getattr(obj, "class_id", -1))
+                size_valid = bool(getattr(obj, "size_valid", False))
+                width_m = sanitize_finite(getattr(obj, "width_plane_m", 0.0), 0.0)
 
-            if is_oversized_trash:
-                promoted_trash += 1
-
-            spread_pts = self.spread_obstacle_lateral_points(
-                x_m=float(getattr(obj, "x_m", float("nan"))),
-                y_m=float(getattr(obj, "y_m", float("nan"))),
-                width_plane_m=width_m,
-                size_valid=size_valid,
-                spacing_m=self.config.lateral_point_spacing_m,
-                fallback_radius_m=self.config.fallback_obstacle_radius_m,
-                max_width_m=self.config.max_obstacle_width_m,
-            )
-            # Ghi từ tâm ra hai mép ngoài để hai ô rìa trái/phải luôn giữ đúng biên vật lý ±width/2
-            mid = len(spread_pts) // 2
-            ordered_pts = [spread_pts[mid]] if spread_pts else []
-            for step_i in range(1, mid + 1):
-                if mid - step_i >= 0:
-                    ordered_pts.append(spread_pts[mid - step_i])
-                if mid + step_i < len(spread_pts):
-                    ordered_pts.append(spread_pts[mid + step_i])
-            odom_spread: List[Tuple[float, float]] = []
-            for sx, sy in ordered_pts:
-                odom_pt = self.transform_point_to_odom(sx, sy, frame_id, pan_at_capture)
-                if odom_pt is not None and self._insert_odom_point(odom_pt[0], odom_pt[1], t_now):
-                    added_count += 1
-                    odom_spread.append(odom_pt)
-
-            if odom_spread and self.config.obstacle_shadow_enabled and self.robot_pose_odom is not None:
-                rx, ry, ryaw = self.robot_pose_odom
-                ox, oy = base_to_map(
-                    float(self.config.cam_x_mount_m),
-                    float(self.config.cam_y_mount_m),
-                    (rx, ry, ryaw),
+                is_obstacle = cid == CLASS_OBSTACLE
+                is_oversized_trash = (
+                    cid == CLASS_TRASH
+                    and size_valid
+                    and width_m > float(self.config.max_collectible_width_m)
                 )
-                for sh_x, sh_y in extrude_shadow_points(
-                    odom_spread,
-                    (ox, oy),
-                    float(self.config.obstacle_shadow_depth_m),
-                    step_m=float(self.config.grid_cell_m),
-                ):
-                    if self._insert_odom_point(sh_x, sh_y, t_now, is_shadow=True):
+                if not (is_obstacle or is_oversized_trash):
+                    continue
+
+                if is_oversized_trash:
+                    promoted_trash += 1
+
+                spread_pts = self.spread_obstacle_lateral_points(
+                    x_m=float(getattr(obj, "x_m", float("nan"))),
+                    y_m=float(getattr(obj, "y_m", float("nan"))),
+                    width_plane_m=width_m,
+                    size_valid=size_valid,
+                    spacing_m=self.config.lateral_point_spacing_m,
+                    fallback_radius_m=self.config.fallback_obstacle_radius_m,
+                    max_width_m=self.config.max_obstacle_width_m,
+                )
+                # Ghi từ tâm ra hai mép ngoài để hai ô rìa trái/phải luôn giữ đúng biên vật lý ±width/2
+                mid = len(spread_pts) // 2
+                ordered_pts = [spread_pts[mid]] if spread_pts else []
+                for step_i in range(1, mid + 1):
+                    if mid - step_i >= 0:
+                        ordered_pts.append(spread_pts[mid - step_i])
+                    if mid + step_i < len(spread_pts):
+                        ordered_pts.append(spread_pts[mid + step_i])
+                odom_spread: List[Tuple[float, float]] = []
+                for sx, sy in ordered_pts:
+                    odom_pt = self.transform_point_to_odom(sx, sy, frame_id, pan_at_capture)
+                    if odom_pt is not None and self._insert_odom_point(odom_pt[0], odom_pt[1], t_now):
                         added_count += 1
+                        odom_spread.append(odom_pt)
 
-        # B. Đường biên bờ kè U-Net ShorelineContour (mask_valid == True)
-        for contour in getattr(msg, "shorelines", ()):
-            if not bool(getattr(contour, "mask_valid", False)):
-                continue
-            added_count += self._ingest_contour(contour, frame_id, pan_at_capture, t_now)
+                if odom_spread and self.config.obstacle_shadow_enabled and self.robot_pose_odom is not None:
+                    rx, ry, ryaw = self.robot_pose_odom
+                    ox, oy = base_to_map(
+                        float(self.config.cam_x_mount_m),
+                        float(self.config.cam_y_mount_m),
+                        (rx, ry, ryaw),
+                    )
+                    for sh_x, sh_y in extrude_shadow_points(
+                        odom_spread,
+                        (ox, oy),
+                        float(self.config.obstacle_shadow_depth_m),
+                        step_m=float(self.config.grid_cell_m),
+                    ):
+                        if self._insert_odom_point(sh_x, sh_y, t_now, is_shadow=True):
+                            added_count += 1
 
-        # C. Ghi nhận các hướng camera vừa nhìn thấy (cho cổng an toàn khi đi lùi)
-        self.record_view_coverage(pan_at_capture, t_now)
+            # B. Đường biên bờ kè U-Net ShorelineContour (mask_valid == True)
+            for contour in getattr(msg, "shorelines", ()):
+                if not bool(getattr(contour, "mask_valid", False)):
+                    continue
+                added_count += self._ingest_contour(contour, frame_id, pan_at_capture, t_now)
+
+            # C. Ghi nhận các hướng camera vừa nhìn thấy (cho cổng an toàn khi đi lùi)
+            self.record_view_coverage(pan_at_capture, t_now)
+        finally:
+            self.robot_pose_odom = saved_pose
 
         return EnvIngestResult(
             accepted=True,
@@ -971,7 +1025,9 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         p = msg.pose.pose.position
         q = msg.pose.pose.orientation
         _, _, yaw = quat_to_rpy(q.x, q.y, q.z, q.w)
-        self.perception.update_odom_pose(p.x, p.y, yaw)
+        stamp_sec = extract_msg_stamp_sec(msg)
+        ts = stamp_sec if stamp_sec > 0.0 else self._now_sec()
+        self.perception.update_odom_pose(p.x, p.y, yaw, timestamp_sec=ts)
 
     def _pan_cmd_cb(self, msg: Float32) -> None:
         self.pan_controller.update_external_cmd(float(msg.data), self._now_sec())

@@ -603,3 +603,63 @@ def test_stage2_early_abort_retries_without_locking_unreachable() -> None:
     mgr._tick()
     assert mgr.trash_registry.get_stage2_targets()[0] == []
     assert mgr.state == STATE_SCAN_360
+
+
+def test_stage2_follow_through_when_stopped_short_by_goal_tolerance() -> None:
+    """Khi Nav2 báo SUCCEEDED sớm (cách rác 0.50m, moved >= 0.10m), tự đẩy thêm +0.55m 1 lần."""
+    from usv_navigation.mission_manager_node import GoalStatus
+
+    mgr = _MissionManagerHarness(parameter_overrides={"load_existing_heatmap": False})
+    mgr.set_sim_time(1.0)
+    mgr._odom_cb(_odom_at(2.0, 0.0))
+    mgr._tick()
+    mgr.set_sim_time(2.6)
+    mgr._tick()
+
+    mgr._mount_cb(MountPoseState(pan_angle_rad=0.0, is_pan_moving=False))
+    trash = DetectedObject(
+        class_id=DetectedObject.CLASS_TRASH,
+        track_id=92,
+        confidence=0.90,
+        x_m=1.36,  # 2.0 + 0.14 + 1.36 = 3.50
+        y_m=0.0,
+        width_plane_m=0.10,
+        range_valid=True,
+        size_valid=True,
+    )
+    for ts in (2.7, 2.8):
+        mgr.set_sim_time(ts)
+        env = EnvironmentState()
+        env.header.stamp = BuiltinTime(sec=int(ts), nanosec=int((ts % 1.0) * 1e9))
+        env.objects = [trash]
+        mgr._env_cb(env)
+
+    mgr.set_sim_time(2.9)
+    mgr._tick()
+    mgr._tick()
+    assert mgr.state == STATE_STAGE2_COLLECT
+    uid = mgr._active_trash_uid
+    assert uid is not None
+
+    # Tàu đã đi 1.0 m tới (3.00, 0.0), cách rác (3.50, 0.0) đúng 0.50 m -> Nav2 báo SUCCEEDED sớm
+    mgr.set_sim_time(4.0)
+    mgr._odom_cb(_odom_at(3.00, 0.0))
+    mgr._goal_in_flight = False
+    mgr._last_goal_status = GoalStatus.STATUS_SUCCEEDED
+    mgr._tick()
+
+    # Phải đẩy 1 goal follow-through xuyên qua (3.50, 0.0) tới (4.05, 0.0) thay vì xóa vội rác
+    assert mgr.state == STATE_STAGE2_COLLECT
+    assert mgr._goal_in_flight is True
+    assert uid in mgr.trash_registry.records
+    assert mgr._active_goal_xy is not None
+    assert math.isclose(mgr._active_goal_xy[0], 4.05, abs_tol=0.02)
+
+    # Nếu lần follow-through cũng báo SUCCEEDED mà chưa vào khoang mũi -> xóa cứng bình thường
+    mgr.set_sim_time(5.0)
+    mgr._odom_cb(_odom_at(3.55, 0.0))
+    mgr._goal_in_flight = False
+    mgr._last_goal_status = GoalStatus.STATUS_SUCCEEDED
+    mgr._tick()
+    assert mgr.trash_registry.get_stage2_targets()[0] == []
+    assert mgr.state == STATE_SCAN_360

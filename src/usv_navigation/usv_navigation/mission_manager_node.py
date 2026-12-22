@@ -477,6 +477,7 @@ class _MissionManagerCoreMixin:
         self._goal_started_sec: float = 0.0
         self._goal_start_robot_xy: Optional[Tuple[float, float]] = None
         self._recent_scoop_attempts: List[Tuple[float, float, float]] = []
+        self._scoop_follow_through_uids: set[int] = set()
         self._active_waypoint_queue: List[Tuple[float, float, float]] = []
         self._active_trash_uid: Optional[int] = None
         self._active_target_sent_xy: Optional[Tuple[float, float]] = None
@@ -1499,6 +1500,43 @@ class _MissionManagerCoreMixin:
                     if self._goal_start_robot_xy is not None
                     else math.inf
                 )
+                dist_to_trash = (
+                    math.hypot(
+                        sent_xy[0] - self.robot_pose[0],
+                        sent_xy[1] - self.robot_pose[1],
+                    )
+                    if sent_xy is not None
+                    else 0.0
+                )
+                rec_cur = self.trash_registry.records.get(uid)
+                if (
+                    sent_xy is not None
+                    and rec_cur is not None
+                    and rec_cur.state in (TRASH_PENDING, TRASH_TARGETED)
+                    and moved_m >= 0.10
+                    and 0.18 <= dist_to_trash <= 0.90
+                    and uid not in self._scoop_follow_through_uids
+                ):
+                    ux = (sent_xy[0] - self.robot_pose[0]) / max(dist_to_trash, 1.0e-4)
+                    uy = (sent_xy[1] - self.robot_pose[1]) / max(dist_to_trash, 1.0e-4)
+                    ft_x = sent_xy[0] + 0.55 * ux
+                    ft_y = sent_xy[1] + 0.55 * uy
+                    occ_ft = self._query_global_costmap_occ(ft_x, ft_y)
+                    if occ_ft is None or occ_ft < 99:
+                        self._scoop_follow_through_uids.add(uid)
+                        self._active_trash_uid = uid
+                        self._active_target_sent_xy = sent_xy
+                        self._publish_target_trash_lock(sent_xy[0], sent_xy[1])
+                        self._publish_pan_cmd(0.0)
+                        ft_yaw = math.atan2(uy, ux)
+                        self.get_logger().info(
+                            f"Stage 2 UID={uid} dừng sớm ({dist_to_trash:.2f}m do goal tolerance) "
+                            "-> Tiến xuyên tâm thêm +0.55m!"
+                        )
+                        self._send_nav_goal(ft_x, ft_y, ft_yaw)
+                        return
+
+                self._scoop_follow_through_uids.discard(uid)
                 self._recent_scoop_attempts = [
                     (ax, ay, at)
                     for ax, ay, at in self._recent_scoop_attempts

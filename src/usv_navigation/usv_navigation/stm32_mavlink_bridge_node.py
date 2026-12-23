@@ -42,7 +42,7 @@ try:
     from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
     from geometry_msgs.msg import TransformStamped, Twist, TwistWithCovarianceStamped
     from sensor_msgs.msg import Imu
-    from std_msgs.msg import Bool, Float32, String
+    from std_msgs.msg import Bool, Float32, String, UInt8
     from std_srvs.srv import SetBool
     from tf2_ros import TransformBroadcaster
     from usv_interfaces.msg import EnvironmentState, MountPoseState
@@ -58,6 +58,7 @@ except ImportError:  # pragma: no cover
     Bool = None  # type: ignore[assignment]
     Float32 = None  # type: ignore[assignment]
     String = None  # type: ignore[assignment]
+    UInt8 = None  # type: ignore[assignment]
     TransformBroadcaster = None  # type: ignore[assignment]
     SetBool = None  # type: ignore[assignment]
     EnvironmentState = None  # type: ignore[assignment]
@@ -268,6 +269,7 @@ class Stm32BridgeCore:
         lim_deg = abs(float(self.config.max_pan_deg))
         full_deg = max(1.0, abs(float(self.config.servo_full_scale_deg)))
         sign = 1.0 if float(self.config.pan_sign) >= 0.0 else -1.0
+        # Gửi đích pan_deg_target (STM32 giới hạn slew 20 us / 20 ms = 90 deg/s bảo vệ cáp FFC)
         y_val = int(round(sign * (clamp(self.pan_deg_target, -lim_deg, lim_deg) / full_deg) * 1000.0))
 
         buttons = 1 if (self.armed_req and not estop) else 0
@@ -414,7 +416,7 @@ class Stm32MavlinkBridgeNode(Node):  # type: ignore[misc]
         auto_mode_qos = QoSProfile(
             depth=1,
             reliability=ReliabilityPolicy.RELIABLE,
-            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+            durability=DurabilityPolicy.VOLATILE,
         )
         self.create_subscription(Twist, "/cmd_vel", self._cmd_vel_cb, 10)
         self.create_subscription(Float32, "/camera/pan_cmd_deg", self._pan_cmd_deg_cb, 10)
@@ -422,7 +424,10 @@ class Stm32MavlinkBridgeNode(Node):  # type: ignore[misc]
         self.create_subscription(Bool, "/usv/emergency_stop", self._estop_cb, 10)
         self.create_subscription(Bool, "/usv/person_alert", self._person_alert_cb, 10)
         self.create_subscription(EnvironmentState, "/usv/env_state", self._env_state_cb, 10)
+        self.create_subscription(Bool, "/usv/relay_k1_enable", self._relay_k1_enable_cb, auto_mode_qos)
+        self.create_subscription(UInt8, "/usv/relay_k1_mask", self._relay_k1_mask_cb, auto_mode_qos)
         self.create_service(SetBool, "/usv/set_arm", self._set_arm_srv)
+        self.create_service(SetBool, "/usv/set_relay_k1", self._set_relay_k1_srv)
 
         self.create_timer(1.0 / max(1.0, cfg.tx_rate_hz), self._tx_loop)
         self.create_timer(1.0 / max(10.0, cfg.rx_rate_hz), self._rx_loop)
@@ -451,6 +456,44 @@ class Stm32MavlinkBridgeNode(Node):  # type: ignore[misc]
                 self.master.mav.manual_control_send(1, 0, 0, 500, 0, 0)
             except Exception:  # noqa: BLE001
                 pass
+
+    def _send_relay_cmd(self, channel: int, on: bool) -> bool:
+        """Gửi MAV_CMD_DO_SET_RELAY xuống STM32 (channel=0: cả 4 chân IN1..IN4; 1..4: từng chân)."""
+        if self.master is None:
+            return False
+        try:
+            self.master.mav.command_long_send(
+                1,
+                1,
+                mavutil.mavlink.MAV_CMD_DO_SET_RELAY,
+                0,
+                float(channel),
+                1.0 if on else 0.0,
+                0.0, 0.0, 0.0, 0.0, 0.0,
+            )
+            return True
+        except Exception as exc:  # noqa: BLE001
+            self.get_logger().warn(f"Lỗi gửi MAV_CMD_DO_SET_RELAY(ch={channel}, on={on}): {exc}")
+            return False
+
+    def _relay_k1_enable_cb(self, msg: Bool) -> None:
+        self._send_relay_cmd(0, bool(msg.data))
+
+    def _relay_k1_mask_cb(self, msg: UInt8) -> None:
+        mask = int(msg.data) & 0x0F
+        for ch in range(1, 5):
+            on = bool(mask & (1 << (ch - 1)))
+            self._send_relay_cmd(ch, on)
+
+    def _set_relay_k1_srv(self, req: Any, res: Any) -> Any:
+        want = bool(req.data)
+        sent = self._send_relay_cmd(0, want)
+        res.success = bool(sent or self.dry_run)
+        res.message = (
+            f"K1 IN1..IN4 -> {'ON (NO/BTS)' if want else 'OFF (NC/RC)'}"
+            + (" [DRY-RUN]" if self.dry_run else "")
+        )
+        return res
 
     def _set_arm_srv(self, req: Any, res: Any) -> Any:
         ok = self.core.set_arm(bool(req.data))

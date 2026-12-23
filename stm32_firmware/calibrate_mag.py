@@ -63,14 +63,22 @@ def main():
     sc_y = rad_avg / max(1.0, rad_y)
     sc_z = rad_avg / max(1.0, rad_z)
 
-    print("\n=== DAN 6 DONG NAY VAO HAM GY85_Init() TRONG Core/Src/gy85.c ===")
+    print("\n=== [NHANH A: Repo stm32_firmware/gy85.c (raw LSB)] ===")
     print(f"    imu->mag_offset[0] = {off_x:.2f}f;")
     print(f"    imu->mag_offset[1] = {off_y:.2f}f;")
     print(f"    imu->mag_offset[2] = {off_z:.2f}f;")
     print(f"    imu->mag_scale[0]  = {sc_x:.4f}f;")
     print(f"    imu->mag_scale[1]  = {sc_y:.4f}f;")
     print(f"    imu->mag_scale[2]  = {sc_z:.4f}f;")
-    print("=== SAU DO DAT LAI #define ENABLE_MAG_CALIB_TX 0U VA NAP LAI ===")
+
+    print("\n=== [NHANH B: CubeIDE usv_stm32_fw/App/Inc/usv_config.h (Gauss = milliGauss / 1000)] ===")
+    print(f"#define USV_MAG_OFFSET_X_G   ({off_x / 1000.0:.6f}f)")
+    print(f"#define USV_MAG_OFFSET_Y_G   ({off_y / 1000.0:.6f}f)")
+    print(f"#define USV_MAG_OFFSET_Z_G   ({off_z / 1000.0:.6f}f)")
+    print(f"#define USV_MAG_SCALE_X      ({sc_x:.4f}f)")
+    print(f"#define USV_MAG_SCALE_Y      ({sc_y:.4f}f)")
+    print(f"#define USV_MAG_SCALE_Z      ({sc_z:.4f}f)")
+    print("=== SAU DO DAT LAI #define ENABLE_MAG_CALIB_TX 0U (neu dung Nhanh A) VA NAP LAI ===")
 
 
 if __name__ == "__main__":

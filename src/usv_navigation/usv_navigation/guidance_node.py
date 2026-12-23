@@ -193,6 +193,9 @@ class GuidanceNode(Node):  # type: ignore[misc]
         self.core = GuidanceLawCore(config=cfg)
         self.robot_pose: Optional[Pose2D] = None
         self._auto_mode_active: bool = bool(self.get_parameter("auto_on_start").value)
+        self._topic_person_alert: bool = False
+        self._env_person_alert: bool = False
+        self._env_system_status: int = STATUS_RUNNING
 
         cmd_vel_topic = str(self.get_parameter("cmd_vel_topic").value)
         plan_topic = str(self.get_parameter("plan_topic").value)
@@ -212,10 +215,13 @@ class GuidanceNode(Node):  # type: ignore[misc]
         auto_mode_qos = QoSProfile(
             depth=1,
             reliability=ReliabilityPolicy.RELIABLE,
-            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+            durability=DurabilityPolicy.VOLATILE,
         )
         self.auto_mode_sub = self.create_subscription(
             Bool, "/usv/auto_mode", self._auto_mode_cb, auto_mode_qos
+        )
+        self.person_alert_sub = self.create_subscription(
+            Bool, "/usv/person_alert", self._person_alert_cb, 10
         )
 
         self.odom_sub = self.create_subscription(Odometry, odom_topic, self._odom_cb, 10)
@@ -295,22 +301,34 @@ class GuidanceNode(Node):  # type: ignore[misc]
             is_pan_moving=bool(msg.is_pan_moving),
         )
 
-    def _env_cb(self, msg: EnvironmentState) -> None:
-        now_sec = self._now_sec()
+    def _apply_safety_state(self, source: str) -> bool:
         was_emergency = self.core.emergency_stop
+        combined_alert = self._topic_person_alert or self._env_person_alert
         is_emergency = self.core.update_safety_state(
-            person_alert=bool(msg.person_alert),
-            system_status=int(msg.system_status),
+            person_alert=combined_alert,
+            system_status=self._env_system_status,
         )
         if is_emergency:
             if not was_emergency:
                 self.get_logger().warn(
-                    f"EMERGENCY_STOP kích hoạt! person_alert={msg.person_alert}, "
-                    f"system_status={msg.system_status}"
+                    f"EMERGENCY_STOP kích hoạt ({source})! "
+                    f"topic_person={self._topic_person_alert}, "
+                    f"env_person={self._env_person_alert}, "
+                    f"system_status={self._env_system_status}"
                 )
-            # Xuất lệnh dừng (0.0, 0.0) tức thời ngay trong callback mà không đợi nhịp timer!
             if bool(self.get_parameter("enabled").value):
                 self._publish_twist(0.0, 0.0)
+        return is_emergency
+
+    def _person_alert_cb(self, msg: Bool) -> None:
+        self._topic_person_alert = bool(msg.data)
+        self._apply_safety_state("/usv/person_alert")
+
+    def _env_cb(self, msg: EnvironmentState) -> None:
+        now_sec = self._now_sec()
+        self._env_person_alert = bool(msg.person_alert)
+        self._env_system_status = int(msg.system_status)
+        if self._apply_safety_state("/usv/env_state"):
             return
 
         stamp_sec = float(msg.header.stamp.sec) + float(msg.header.stamp.nanosec) * 1.0e-9

@@ -532,7 +532,7 @@ class _MissionManagerCoreMixin:
         auto_mode_qos = QoSProfile(
             depth=1,
             reliability=ReliabilityPolicy.RELIABLE,
-            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+            durability=DurabilityPolicy.VOLATILE,
         )
         self.auto_mode_sub = self.create_subscription(
             Bool, "/usv/auto_mode", self._auto_mode_cb, auto_mode_qos

@@ -142,7 +142,9 @@ def test_stage2_k1_k2_and_brute_force_k6() -> None:
 
 def test_stage2_heading_penalty_prefers_front_target() -> None:
     start_pose = (0.0, 0.0, 0.0)
-    targets = [(-1.0, 0.0), (1.0, 0.0), (1.0, 1.5), (-1.0, 1.5)]
+    # Mục tiêu sau lưng (-0.85, 0.0) gần hơn mục tiêu trước mũi (+1.00, 0.0)
+    # nhưng bị phạt quay đầu 0.45 * pi ~= 1.41 m -> vẫn phải chọn mục tiêu phía trước (+1.00, 0.0).
+    targets = [(-0.85, 0.0), (1.00, 0.0)]
     res = solve_stage2_open_path(
         start_pose,
         targets,
@@ -150,8 +152,7 @@ def test_stage2_heading_penalty_prefers_front_target() -> None:
         lambda_psi=1.0,
         params=stage2_default_params(seed=5),
     )
-    first_target = targets[res.order[0]]
-    assert first_target[0] > 0.0
+    assert res.order[0] == 1
 
 
 def test_obstacle_aware_distance_matrix() -> None:

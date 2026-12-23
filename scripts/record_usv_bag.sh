@@ -17,6 +17,7 @@ echo "[INFO] Nhấn Ctrl+C để dừng ghi."
 exec ros2 bag record -o "${OUT_DIR}" \
   /odom \
   /cmd_vel \
+  /cmd_vel_nav \
   /usv/imu/data \
   /usv/mission_state \
   /usv/guidance_mode \
@@ -24,4 +25,9 @@ exec ros2 bag record -o "${OUT_DIR}" \
   /usv/camera_mount_state \
   /usv/target_trash_pose \
   /usv/stm32/bridge_status \
-  /usv/rear_clear
+  /usv/rear_clear \
+  /usv/reverse_blocked \
+  /usv/auto_mode \
+  /usv/person_alert \
+  /usv/shore_emergency \
+  /usv/coverage_grid

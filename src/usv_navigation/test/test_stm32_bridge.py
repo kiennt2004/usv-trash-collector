@@ -40,10 +40,10 @@ def test_stm32_rev_c4_frd_mapping_servo_scale_and_safety() -> None:
     assert p1.timed_out is False
     assert p1.x == 500 and p1.r == -500 and p1.y == 889 and p1.buttons == 1
 
-    # 3. Lùi hết cỡ (-0.50 kẹp về -0.25 -> -1000)
+    # 3. Lùi kẹp về -0.25 m/s, chia cùng mẫu số đối xứng vx_max=0.55 -> -455 (tránh giật ga lùi)
     core.update_cmd_vel(-0.50, -2.0, now_sec=1.25)
     p2 = core.build_manual_control(now_sec=1.30)
-    assert p2.x == -1000 and p2.r == 1000
+    assert p2.x == -455 and p2.r == 1000
     assert math.isclose(p2.vx_clamped, -0.25) and math.isclose(p2.wz_clamped, -1.0)
 
     # 4. Quá hạn 0.25 s -> cắt lệnh về 0
@@ -102,6 +102,13 @@ def test_rev_c4_b0283_defaults_arm_and_person_alert_latching() -> None:
     assert pkt.buttons == 1
     assert pkt.x == 500
     assert pkt.y == 944
+
+    # 1b. Đối xứng ga tiến/lùi tại cùng tốc độ ±0.20 m/s (chia cùng vx_max=1.50 -> ±133)
+    core.update_cmd_vel(0.20, 0.0, now_sec=10.06)
+    pkt_fwd = core.build_manual_control(now_sec=10.07)
+    core.update_cmd_vel(-0.20, 0.0, now_sec=10.08)
+    pkt_rev = core.build_manual_control(now_sec=10.09)
+    assert pkt_fwd.x == 133 and pkt_rev.x == -133
 
     # 2. person_alert kích hoạt -> ngắt ARM tức thì và chốt khóa (latch)
     core.set_person_alert(True)

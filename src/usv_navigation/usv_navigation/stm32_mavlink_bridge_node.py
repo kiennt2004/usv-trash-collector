@@ -12,7 +12,7 @@ Cầu nối MAVLink 2 nhẹ giữa Raspberry Pi 5 (ROS 2 Jazzy) và STM32F407G-D
     kẹp `[-85°..+85°]` (Arducam B0283 / GH-S37D), nội suy `90°/s`,
     map theo `(pan_sign * pan_deg / 90.0) * 1000` ra `[-944..+944]`,
     và là nguồn duy nhất phát `/usv/camera_mount_state` + TF động `base_link -> camera_link`.
-  - Nhận `ATTITUDE` (`50 Hz`, hệ FRD/NED) từ STM32 -> chuyển chuẩn REP-103 ENU/FLU:
+  - Nhận `ATTITUDE` (`20 Hz`, `USV_TLM_ATTITUDE_MS=50`, hệ FRD/NED) từ STM32 -> chuyển chuẩn REP-103 ENU/FLU:
     `roll_enu = roll`, `pitch_enu = -pitch`, `yaw_enu = wrap_pi(pi/2 - yaw)`,
     `wy = -pitchspeed`, `wz = -yawspeed`, `linear_acceleration_covariance[0] = -1.0`.
 """
@@ -256,12 +256,9 @@ class Stm32BridgeCore:
             vx_eff = self.vx_cmd
             wz_eff = self.wz_cmd
 
-        if vx_eff >= 0.0:
-            v_scale = max(0.05, float(self.config.vx_max))
-            norm_x = clamp(vx_eff / v_scale, 0.0, 1.0)
-        else:
-            v_scale = max(0.05, abs(float(self.config.vx_min)))
-            norm_x = clamp(vx_eff / v_scale, -1.0, 0.0)
+        # Dùng chung 1 mẫu số đối xứng cho tiến và lùi để tránh nhảy ga ~3x khi lùi chậm
+        v_scale = max(0.05, abs(float(self.config.vx_max)), abs(float(self.config.vx_min)))
+        norm_x = clamp(vx_eff / v_scale, -1.0, 1.0)
 
         w_scale = max(0.05, abs(float(self.config.wz_max)))
         # ROS 2 FLU (+angular.z = quay trái CCW) -> MAVLink FRD (mc.r < 0)

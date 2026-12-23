@@ -30,7 +30,7 @@ from collections import deque
 from dataclasses import dataclass, field
 import math
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 try:
     import rclpy
@@ -240,7 +240,6 @@ except ImportError:  # pragma: no cover - fallback hợp đồng usv_interfaces 
 from usv_navigation.cstar_coverage import (
     ACTION_COMPLETE,
     CELL_BLOCKED,
-    CELL_COVERED,
     CELL_UNVISITED,
     CStarConfig,
     CStarCoveragePlanner,
@@ -256,12 +255,10 @@ from usv_navigation.iaco_solver import (
     wrap_to_pi,
 )
 from usv_navigation.mission_utils import (
-    approach_goal_pose,
     latlon_to_enu,
     occupancy_to_cost,
     quaternion_from_yaw,
     segment_yaw,
-    transform_point_2d,
     yaw_from_quaternion,
 )
 from usv_navigation.mission_viz import (

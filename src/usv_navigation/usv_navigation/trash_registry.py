@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 import json
 import math
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Tuple
 
 Point2D = Tuple[float, float]
 

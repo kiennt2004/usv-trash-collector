@@ -42,12 +42,10 @@ vi sai hai chân vịt `0.55 x 0.32 x 0.20 m` (`2.65 kg`) theo chuẩn REP-103 F
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import math
-from typing import List, Optional, Sequence, Tuple
+from typing import List, Optional, Sequence
 
 from usv_navigation.mission_utils import yaw_from_quaternion
-from usv_navigation.trash_registry import camera_flu_to_base, map_to_base
 
 try:
     import rclpy

@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from collections import deque
 from dataclasses import dataclass, field
 import math
 from typing import Any, List, Optional, Sequence, Tuple
 
-from usv_navigation.mission_utils import yaw_from_quaternion
 from usv_navigation.trash_registry import camera_flu_to_base, map_to_base
 
 # Hằng số hợp đồng usv_interfaces (khớp DetectedObject.msg & EnvironmentState.msg)

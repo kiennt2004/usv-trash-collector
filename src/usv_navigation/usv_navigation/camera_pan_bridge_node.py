@@ -41,9 +41,8 @@ và hợp đồng dữ liệu 2 chiều `usv_interfaces` (.agents/skills/usv-int
 from __future__ import annotations
 
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 import math
-import os
 import struct
 from typing import Any, Deque, Dict, List, Optional, Sequence, Tuple
 
@@ -116,14 +115,13 @@ CONTOUR_OBSTACLE: int = 1
 
 # ============================================================================
 from usv_navigation.pan_scan_scheduler import (
-    PAN_MODE_EXTERNAL,
-    PAN_MODE_IBVS,
-    PAN_MODE_SWEEP,
+    PAN_MODE_EXTERNAL,  # noqa: F401
+    PAN_MODE_IBVS,  # noqa: F401
+    PAN_MODE_SWEEP,  # noqa: F401
     STATE_SCAN_360,
     PanControllerConfig,
     PanControllerCore,
     SimPanServo,
-    clamp,
     quat_to_rpy,
     sanitize_finite,
 )
@@ -889,11 +887,10 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         self.declare_parameter("reverse_request_timeout_sec", 1.0)
         self.declare_parameter("cmd_vel_topic", "/cmd_vel_nav")
 
-        pan_port_override = str(self.get_parameter("pan_serial_port").value).strip()
-        port_override = str(self.get_parameter("port").value).strip()
-        resolved_port = (
-            pan_port_override
-            or port_override
+        # Đọc tham số cổng serial tương thích ngược (driver thực tế qua stm32_mavlink_bridge)
+        _ = (
+            str(self.get_parameter("pan_serial_port").value).strip()
+            or str(self.get_parameter("port").value).strip()
             or str(self.get_parameter("serial_port").value).strip()
         )
 

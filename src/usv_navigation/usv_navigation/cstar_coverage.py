@@ -22,7 +22,7 @@ Bám sát thiết kế Mục 3.1 (Báo cáo Tuần 12) & Mục 6 (.agents/rules/
 from __future__ import annotations
 
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 import heapq
 import math
 import time

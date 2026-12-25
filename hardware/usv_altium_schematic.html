@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>USV_STM32F407_MAIN.SchDoc — Altium Designer (RC/Auto Relay MUX)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    .sch-theme-classic {
+      --sheet-bg: #FCFBEF;
+      --sheet-grid-minor: #EBE8D5;
+      --sheet-grid-major: #D7D2B8;
+      --border-stroke: #5A5440;
+      --zone-text: #5A5440;
+      --ic-fill: #FFFFB0;
+      --ic-stroke: #800000;
+      --pwr-fill: #FFFFB0;
+      --pwr-stroke: #800000;
+      --rc-fill: #FFFFB0;
+      --rc-stroke: #800000;
+      --wire-sig: #000080;
+      --wire-pwr: #B40000;
+      --wire-gnd: #006633;
+      --wire-bus: #0052A3;
+      --wire-warn: #B85C00;
+      --pin-text: #1A1A1A;
+      --designator: #000080;
+      --comment: #0000FF;
+      --net-label: #B00000;
+      --tag-bg: #FFF9D8;
+      --tag-stroke: #800000;
+      --title-bg: #FCFBEF;
+      --warn-bg: #FFEAEA;
+      --warn-border: #CC0000;
+      --warn-text: #990000;
+      --info-bg: #FFF6DF;
+      --info-border: #C46B00;
+      --info-text: #7A3E00;
+      --panel-bg: #F3F2E9;
+      --panel-border: #C7C3AE;
+      --toolbar-bg: #EAE8DE;
+      --btn-bg: #FFFFFF;
+      --btn-hover: #E0DDD0;
+      --highlight: #FF00FF;
+      --highlight-glow: rgba(255, 0, 255, 0.35);
+      --text-ui: #1F2328;
+      --text-muted: #57606A;
+    }
+
+    .sch-theme-dark {
+      --sheet-bg: #1B1F24;
+      --sheet-grid-minor: #242A32;
+      --sheet-grid-major: #2F3742;
+      --border-stroke: #6E7B8B;
+      --zone-text: #8B97A6;
+      --ic-fill: #27303B;
+      --ic-stroke: #E8C56E;
+      --pwr-fill: #27303B;
+      --pwr-stroke: #E8C56E;
+      --rc-fill: #27303B;
+      --rc-stroke: #E8C56E;
+      --wire-sig: #56B6F0;
+      --wire-pwr: #F47067;
+      --wire-gnd: #57AB5A;
+      --wire-bus: #79C0FF;
+      --wire-warn: #F2CC60;
+      --pin-text: #D9E2EC;
+      --designator: #79C0FF;
+      --comment: #A5D6FF;
+      --net-label: #FFAB70;
+      --tag-bg: #2D333B;
+      --tag-stroke: #FFAB70;
+      --title-bg: #1E242B;
+      --warn-bg: #361F22;
+      --warn-border: #F85149;
+      --warn-text: #FFA198;
+      --info-bg: #332717;
+      --info-border: #D29922;
+      --info-text: #F2CC60;
+      --panel-bg: #161A1E;
+      --panel-border: #30363D;
+      --toolbar-bg: #21262D;
+      --btn-bg: #2D333B;
+      --btn-hover: #3B434E;
+      --highlight: #FF55FF;
+      --highlight-glow: rgba(255, 85, 255, 0.45);
+      --text-ui: #E6EDF3;
+      --text-muted: #8B949E;
+    }
+
+    #app { display: flex; flex-direction: column; height: 100vh; width: 100vw; background: var(--panel-bg); color: var(--text-ui); }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; background: var(--toolbar-bg); border-bottom: 1px solid var(--panel-border); font-size: 12px; flex-wrap: wrap; }
+    .tool-btn { background: var(--btn-bg); color: var(--text-ui); border: 1px solid var(--panel-border); border-radius: 4px; padding: 3px 9px; font-size: 12px; cursor: pointer; user-select: none; }
+    .tool-btn:hover { background: var(--btn-hover); }
+    .tool-btn.active { border-color: #0969DA; font-weight: 600; }
+    .workspace { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+    .canvas-wrap { flex: 1; position: relative; overflow: hidden; background: var(--panel-bg); cursor: grab; }
+    .canvas-wrap.dragging { cursor: grabbing; }
+    #sch-svg { display: block; width: 100%; height: 100%; }
+    .inspector { width: 320px; background: var(--panel-bg); border-left: 1px solid var(--panel-border); display: flex; flex-direction: column; overflow-y: auto; font-size: 12px; }
+    .inspector.hidden-panel { display: none; }
+    .comp-group { cursor: pointer; }
+    .comp-group:hover .comp-body { filter: drop-shadow(0 0 4px rgba(0, 120, 212, 0.55)); }
+    .comp-group.selected .comp-body { stroke: #0078D4 !important; stroke-width: 2.5px !important; filter: drop-shadow(0 0 6px rgba(0, 120, 212, 0.65)); }
+    .net-el { transition: opacity 0.12s ease, stroke 0.12s ease; cursor: pointer; }
+    .net-dim .net-el:not(.net-active) { opacity: 0.18; }
+    .net-active line, .net-active polyline, .net-active path, .net-active polygon, line.net-active { stroke: var(--highlight) !important; filter: drop-shadow(0 0 3px var(--highlight-glow)); }
+    .net-active text, text.net-active { fill: var(--highlight) !important; stroke: none !important; font-weight: 700 !important; }
+    .statusbar { display: flex; align-items: center; justify-content: space-between; padding: 3px 12px; background: var(--toolbar-bg); border-top: 1px solid var(--panel-border); font-size: 11px; color: var(--text-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    @media (max-width: 820px) { .inspector { position: absolute; right: 0; top: 0; bottom: 0; z-index: 20; box-shadow: -4px 0 16px rgba(0, 0, 0, 0.2); } }
+  </style>
+</head>
+
+<body class="sch-theme-classic">
+  <div id="app">
+    <div class="toolbar">
+      <div class="flex items-center gap-2">
+        <span style="font-weight:700;">AD</span>
+        <span style="color:var(--text-muted);">|</span>
+        <span style="font-weight:600;">USV_STM32F407_MAIN.SchDoc</span>
+        <span class="px-1.5 py-0.5 rounded text-[11px]" style="border:1px solid var(--panel-border); color:var(--text-muted);">RC/Auto Relay MUX • Net Label</span>
+      </div>
+
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button class="tool-btn" id="btn-zoom-out" title="Thu nhỏ">−</button>
+        <span id="zoom-readout" class="px-1.5 font-mono tabular-nums" style="min-width:46px; text-align:center;">100%</span>
+        <button class="tool-btn" id="btn-zoom-in" title="Phóng to">+</button>
+        <button class="tool-btn" id="btn-fit" title="Vừa màn hình">Fit</button>
+        <span style="color:var(--panel-border);">|</span>
+        <button class="tool-btn active" id="btn-grid">Grid</button>
+        <button class="tool-btn" id="btn-theme">Dark Mode</button>
+        <span style="color:var(--panel-border);">|</span>
+        <label class="flex items-center gap-1">
+          <span style="color:var(--text-muted);">Net:</span>
+          <select id="net-select" class="tool-btn" style="padding:2px 6px;">
+            <option value="">(None)</option>
+            <option value="M1_PLUS">M1+ (K1 COM1 → Motor L+)</option>
+            <option value="M1_MINUS">M1− (K1 COM2 → Motor L−)</option>
+            <option value="M2_PLUS">M2+ (K1 COM3 → Motor R+)</option>
+            <option value="M2_MINUS">M2− (K1 COM4 → Motor R−)</option>
+            <option value="BOAT_M1_P">BOAT_M1+ (RC → K1 NC1)</option>
+            <option value="BOAT_M1_N">BOAT_M1− (RC → K1 NC2)</option>
+            <option value="BOAT_M2_P">BOAT_M2+ (RC → K1 NC3)</option>
+            <option value="BOAT_M2_N">BOAT_M2− (RC → K1 NC4)</option>
+            <option value="BTS_L_MP">BTS_L_M+ (U4 → K1 NO1)</option>
+            <option value="BTS_L_MN">BTS_L_M− (U4 → K1 NO2)</option>
+            <option value="BTS_R_MP">BTS_R_M+ (U5 → K1 NO3)</option>
+            <option value="BTS_R_MN">BTS_R_M− (U5 → K1 NO4)</option>
+            <option value="TIM1_CH1">TIM1_CH1 (PE9 → U4 RPWM)</option>
+            <option value="TIM1_CH2">TIM1_CH2 (PE11 → U4 LPWM)</option>
+            <option value="TIM1_CH3">TIM1_CH3 (PE13 → U5 RPWM)</option>
+            <option value="TIM1_CH4">TIM1_CH4 (PE14 → U5 LPWM)</option>
+            <option value="BTS_EN">BTS_EN (PE7 → U4/U5 R_EN + L_EN)</option>
+            <option value="RELAY_CH1">RELAY_CH1 (PD0 → IN1)</option>
+            <option value="RELAY_CH2">RELAY_CH2 (PD1 → IN2)</option>
+            <option value="RELAY_CH3">RELAY_CH3 (PD2 → IN3)</option>
+            <option value="RELAY_CH4">RELAY_CH4 (PD3 → IN4)</option>
+            <option value="USART2_TX">USART2_TX (PA2)</option>
+            <option value="USART2_RX">USART2_RX (PA3)</option>
+            <option value="GPS_TX">GPS_TX (NEO-M8N/M10 → Pi 5)</option>
+            <option value="GPS_RX">GPS_RX (Pi 5 → NEO-M8N/M10)</option>
+            <option value="I2C2_SCL">I2C2_SCL (PB10)</option>
+            <option value="I2C2_SDA">I2C2_SDA (PB11)</option>
+            <option value="TIM3_CH3">TIM3_CH3 (PB0)</option>
+            <option value="TIM3_CH4">TIM3_CH4 (PB1)</option>
+            <option value="CSI_FPC">CSI_FPC_500MM</option>
+            <option value="+7V4_BOAT">+7V4_BOAT (Pin 2S gốc thuyền)</option>
+            <option value="+12V_EXT">+12V_EXT (Pin 3S ngoài)</option>
+            <option value="+5V1_SYS">+5V1_SYS</option>
+            <option value="+4V7_SERVO">+4V7_SERVO</option>
+            <option value="+3V3">+3V3</option>
+            <option value="GND">GND</option>
+          </select>
+        </label>
+        <button class="tool-btn active" id="btn-inspector">Properties</button>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <div class="canvas-wrap" id="canvas-wrap">
+        <svg id="sch-svg" viewBox="0 0 1720 1056" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="grid-minor" width="10" height="10" patternUnits="userSpaceOnUse">
+              <path d="M 10 0 L 0 0 0 10" fill="none" stroke="var(--sheet-grid-minor)" stroke-width="0.6" />
+            </pattern>
+            <pattern id="grid-major" width="50" height="50" patternUnits="userSpaceOnUse">
+              <rect width="50" height="50" fill="url(#grid-minor)" />
+              <path d="M 50 0 L 0 0 0 50" fill="none" stroke="var(--sheet-grid-major)" stroke-width="0.9" />
+            </pattern>
+          </defs>
+
+          <g id="viewport">
+            <rect x="0" y="0" width="1720" height="1056" fill="var(--sheet-bg)" />
+            <rect id="grid-layer" x="30" y="30" width="1660" height="996" fill="url(#grid-major)" />
+
+            <!-- Altium Double Border -->
+            <rect x="18" y="18" width="1684" height="1020" fill="none" stroke="var(--border-stroke)" stroke-width="2" />
+            <rect x="30" y="30" width="1660" height="996" fill="none" stroke="var(--border-stroke)" stroke-width="1.2" />
+
+            <!-- Zone Markers -->
+            <g fill="var(--zone-text)" font-size="11" font-family="ui-monospace, Consolas, monospace" text-anchor="middle" dominant-baseline="central">
+              <text x="134" y="24">1</text><text x="134" y="1032">1</text>
+              <text x="341" y="24">2</text><text x="341" y="1032">2</text>
+              <text x="549" y="24">3</text><text x="549" y="1032">3</text>
+              <text x="756" y="24">4</text><text x="756" y="1032">4</text>
+              <text x="964" y="24">5</text><text x="964" y="1032">5</text>
+              <text x="1171" y="24">6</text><text x="1171" y="1032">6</text>
+              <text x="1379" y="24">7</text><text x="1379" y="1032">7</text>
+              <text x="1586" y="24">8</text><text x="1586" y="1032">8</text>
+              <text x="24" y="155">A</text><text x="1696" y="155">A</text>
+              <text x="24" y="405">B</text><text x="1696" y="405">B</text>
+              <text x="24" y="655">C</text><text x="1696" y="655">C</text>
+              <text x="24" y="905">D</text><text x="1696" y="905">D</text>
+            </g>
+
+            <!-- Section Rooms -->
+            <g fill="none" stroke-dasharray="6 4" stroke-width="1" opacity="0.55">
+              <rect x="48" y="48" width="490" height="255" stroke="#B40000" rx="2" />
+              <text x="60" y="66" fill="#B40000" font-size="11" font-weight="700" font-family="ui-monospace, Consolas, monospace">DUAL POWER: BT1 (2S 7.4V GỐC) • BT2 (3S 12V NGOÀI)</text>
+
+              <rect x="48" y="318" width="490" height="215" stroke="#0052A3" rx="2" />
+              <text x="60" y="336" fill="#0052A3" font-size="11" font-weight="700" font-family="ui-monospace, Consolas, monospace">HIGH-LEVEL COMPUTE (RASPBERRY PI 5 • ROS 2)</text>
+
+              <rect x="48" y="548" width="490" height="190" stroke="#006633" rx="2" />
+              <text x="60" y="566" fill="#006633" font-size="11" font-weight="700" font-family="ui-monospace, Consolas, monospace">9-DOF IMU &amp; MAG (I2C2 FAST MODE: PB10 / PB11)</text>
+
+              <rect x="48" y="753" width="490" height="171" stroke="#137333" rx="2" />
+              <text x="60" y="771" fill="#137333" font-size="11" font-weight="700" font-family="ui-monospace, Consolas, monospace">NGUỒN ĐỘNG CƠ GỐC CỦA THUYỀN (RC → RELAY NC)</text>
+
+              <rect x="556" y="48" width="490" height="722" stroke="#800000" rx="2" />
+              <text x="568" y="66" fill="#800000" font-size="11" font-weight="700" font-family="ui-monospace, Consolas, monospace">MCU — STM32F407G-DISC1 / STM32F407VGT6 (AUTO MODE)</text>
+
+              <rect x="556" y="786" width="490" height="138" stroke="#006633" rx="2" />
+              <text x="568" y="804" fill="#006633" font-size="11" font-weight="700" font-family="ui-monospace, Consolas, monospace">GNSS / GPS MODULE (→ PI 5 /gps/fix • EKF)</text>
+
+              <rect x="1064" y="48" width="608" height="395" stroke="#800000" rx="2" />
+              <text x="1076" y="66" fill="#800000" font-size="11" font-weight="700" font-family="ui-monospace, Consolas, monospace">DUAL THRUSTER DRIVE (TIM1 → BTS7960 → NO • K1 COM → RS-390)</text>
+
+              <rect x="1064" y="454" width="608" height="260" stroke="#006666" rx="2" />
+              <text x="1076" y="470" fill="#006666" font-size="11" font-weight="700" font-family="ui-monospace, Consolas, monospace">4-CH RELAY SWITCH (COM = MOTOR • NC = NGUỒN THUYỀN • NO = BTS M+/M−)</text>
+
+              <rect x="1064" y="728" width="608" height="196" stroke="#6B3FA0" rx="2" />
+              <text x="1076" y="746" fill="#6B3FA0" font-size="11" font-weight="700" font-family="ui-monospace, Consolas, monospace">TIM3 SERVO PWM (50Hz: PB0 CH3 + PB1 CH4) &amp; CAMERA</text>
+            </g>
+
+            <!-- Generated Short Stubs + Altium Net Labels -->
+            <g id="net-labels-layer"></g>
+
+            <!-- Local Power Bars & GND Symbols -->
+            <g font-family="ui-monospace, Consolas, monospace" font-size="10" font-weight="700" text-anchor="middle">
+              <!-- BT1 (2S 7.4V Boat Original) -->
+              <g class="net-el" data-net="+7V4_BOAT" transform="translate(190,115)">
+                <line x1="0" y1="0" x2="26" y2="0" stroke="var(--wire-gnd)" stroke-width="2" />
+                <line x1="26" y1="0" x2="26" y2="-16" stroke="var(--wire-gnd)" stroke-width="2" />
+                <line x1="10" y1="-16" x2="42" y2="-16" stroke="var(--wire-gnd)" stroke-width="2.4" />
+                <text x="26" y="-22" fill="var(--wire-gnd)" font-size="9">+7V4_BOAT</text>
+              </g>
+              <g class="net-el" data-net="GND" transform="translate(190,148)">
+                <line x1="0" y1="0" x2="26" y2="0" stroke="var(--wire-gnd)" stroke-width="1.6" />
+                <line x1="26" y1="0" x2="26" y2="12" stroke="var(--wire-gnd)" stroke-width="1.6" />
+                <polygon points="19,12 33,12 26,20" fill="none" stroke="var(--wire-gnd)" stroke-width="1.4" />
+              </g>
+              <!-- BT2 (3S 12V External) -->
+              <g class="net-el" data-net="+12V_EXT" transform="translate(190,220)">
+                <line x1="0" y1="0" x2="26" y2="0" stroke="var(--wire-pwr)" stroke-width="2" />
+                <line x1="26" y1="0" x2="26" y2="-16" stroke="var(--wire-pwr)" stroke-width="2" />
+                <line x1="10" y1="-16" x2="42" y2="-16" stroke="var(--wire-pwr)" stroke-width="2.4" />
+                <text x="26" y="-22" fill="var(--wire-pwr)" font-size="9">+12V_EXT</text>
+              </g>
+              <g class="net-el" data-net="GND" transform="translate(190,254)">
+                <line x1="0" y1="0" x2="26" y2="0" stroke="var(--wire-gnd)" stroke-width="1.6" />
+                <line x1="26" y1="0" x2="26" y2="12" stroke="var(--wire-gnd)" stroke-width="1.6" />
+                <polygon points="19,12 33,12 26,20" fill="none" stroke="var(--wire-gnd)" stroke-width="1.4" />
+              </g>
+              <!-- U6 (12V -> 5.1V NM03044 12A) -->
+              <g class="net-el" data-net="+12V_EXT" transform="translate(290,120)">
+                <line x1="0" y1="0" x2="-22" y2="0" stroke="var(--wire-pwr)" stroke-width="2" />
+                <line x1="-22" y1="0" x2="-22" y2="-16" stroke="var(--wire-pwr)" stroke-width="2" />
+                <line x1="-35" y1="-16" x2="-9" y2="-16" stroke="var(--wire-pwr)" stroke-width="2.2" />
+                <text x="-22" y="-22" fill="var(--wire-pwr)" font-size="9">+12V_EXT</text>
+              </g>
+              <g class="net-el" data-net="+5V1_SYS" transform="translate(440,120)">
+                <line x1="0" y1="0" x2="32" y2="0" stroke="var(--wire-pwr)" stroke-width="2" />
+                <line x1="32" y1="0" x2="32" y2="-16" stroke="var(--wire-pwr)" stroke-width="2" />
+                <line x1="16" y1="-16" x2="48" y2="-16" stroke="var(--wire-pwr)" stroke-width="2.4" />
+                <text x="32" y="-23" fill="var(--wire-pwr)">+5V1_SYS</text>
+              </g>
+              <g class="net-el" data-net="GND" transform="translate(365,162)">
+                <line x1="0" y1="0" x2="0" y2="12" stroke="var(--wire-gnd)" stroke-width="1.6" />
+                <polygon points="-7,12 7,12 0,20" fill="none" stroke="var(--wire-gnd)" stroke-width="1.5" />
+              </g>
+              <!-- U7 (12V -> 4.75V XL4015 #2) -->
+              <g class="net-el" data-net="+12V_EXT" transform="translate(290,222)">
+                <line x1="0" y1="0" x2="-22" y2="0" stroke="var(--wire-pwr)" stroke-width="2" />
+                <line x1="-22" y1="0" x2="-22" y2="-16" stroke="var(--wire-pwr)" stroke-width="2" />
+                <line x1="-35" y1="-16" x2="-9" y2="-16" stroke="var(--wire-pwr)" stroke-width="2.2" />
+                <text x="-22" y="-22" fill="var(--wire-pwr)" font-size="9">+12V_EXT</text>
+              </g>
+              <g class="net-el" data-net="+4V7_SERVO" transform="translate(440,222)">
+                <line x1="0" y1="0" x2="32" y2="0" stroke="var(--wire-pwr)" stroke-width="2" />
+                <line x1="32" y1="0" x2="32" y2="-16" stroke="var(--wire-pwr)" stroke-width="2" />
+                <line x1="12" y1="-16" x2="52" y2="-16" stroke="var(--wire-pwr)" stroke-width="2.4" />
+                <text x="32" y="-23" fill="var(--wire-pwr)">+4V7_SERVO</text>
+              </g>
+              <g class="net-el" data-net="GND" transform="translate(365,264)">
+                <line x1="0" y1="0" x2="0" y2="12" stroke="var(--wire-gnd)" stroke-width="1.6" />
+                <polygon points="-7,12 7,12 0,20" fill="none" stroke="var(--wire-gnd)" stroke-width="1.5" />
+              </g>
+              <!-- Pi 5 -->
+              <g class="net-el" data-net="+5V1_SYS" transform="translate(125,388)">
+                <line x1="0" y1="0" x2="0" y2="-18" stroke="var(--wire-pwr)" stroke-width="2" />
+                <line x1="-18" y1="-18" x2="18" y2="-18" stroke="var(--wire-pwr)" stroke-width="2.4" />
+                <text x="0" y="-24" fill="var(--wire-pwr)">+5V1_SYS</text>
+              </g>
+              <g class="net-el" data-net="GND" transform="translate(125,488)">
+                <line x1="0" y1="0" x2="0" y2="15" stroke="var(--wire-gnd)" stroke-width="1.6" />
+                <polygon points="-7,15 7,15 0,23" fill="none" stroke="var(--wire-gnd)" stroke-width="1.5" />
+              </g>
+              <!-- GY-85 -->
+              <g class="net-el" data-net="+3V3" transform="translate(125,610)">
+                <line x1="0" y1="0" x2="0" y2="-16" stroke="var(--wire-pwr)" stroke-width="2" />
+                <line x1="-15" y1="-16" x2="15" y2="-16" stroke="var(--wire-pwr)" stroke-width="2.2" />
+                <text x="0" y="-22" fill="var(--wire-pwr)">+3V3</text>
+              </g>
+              <g class="net-el" data-net="GND" transform="translate(125,700)">
+                <line x1="0" y1="0" x2="0" y2="13" stroke="var(--wire-gnd)" stroke-width="1.6" />
+                <polygon points="-7,13 7,13 0,21" fill="none" stroke="var(--wire-gnd)" stroke-width="1.5" />
+              </g>
+              <!-- RC Receiver PWR (+7V4_BOAT) & GND -->
+              <g class="net-el" data-net="+7V4_BOAT" transform="translate(125,806)">
+                <line x1="0" y1="0" x2="0" y2="-13" stroke="var(--wire-gnd)" stroke-width="2" />
+                <line x1="-18" y1="-13" x2="18" y2="-13" stroke="var(--wire-gnd)" stroke-width="2.4" />
+                <text x="0" y="-19" fill="var(--wire-gnd)" font-size="8.8">+7V4_BOAT</text>
+              </g>
+              <g class="net-el" data-net="GND" transform="translate(125,906)">
+                <line x1="0" y1="0" x2="0" y2="7" stroke="var(--wire-gnd)" stroke-width="1.6" />
+                <polygon points="-6,7 6,7 0,14" fill="none" stroke="var(--wire-gnd)" stroke-width="1.4" />
+              </g>
+              <!-- STM32 -->
+              <g class="net-el" data-net="+5V1_SYS" transform="translate(730,140)">
+                <line x1="0" y1="0" x2="0" y2="-26" stroke="var(--wire-pwr)" stroke-width="2" />
+                <line x1="-18" y1="-26" x2="18" y2="-26" stroke="var(--wire-pwr)" stroke-width="2.4" />
+                <text x="0" y="-33" fill="var(--wire-pwr)">+5V1_SYS</text>
+              </g>
+              <g class="net-el" data-net="+3V3" transform="translate(865,140)">
+                <line x1="0" y1="0" x2="0" y2="-26" stroke="var(--wire-pwr)" stroke-width="2" />
+                <line x1="-15" y1="-26" x2="15" y2="-26" stroke="var(--wire-pwr)" stroke-width="2.2" />
+                <text x="0" y="-33" fill="var(--wire-pwr)">+3V3</text>
+              </g>
+              <g class="net-el" data-net="GND" transform="translate(801,712)">
+                <line x1="0" y1="0" x2="0" y2="20" stroke="var(--wire-gnd)" stroke-width="1.8" />
+                <polygon points="-8,20 8,20 0,29" fill="none" stroke="var(--wire-gnd)" stroke-width="1.6" />
+                <text x="0" y="40" fill="var(--wire-gnd)" font-size="9">GND</text>
+              </g>
+              <!-- BTS7960 (+7V4_BOAT from 2S battery, centered at x=1264) -->
+              <g class="net-el" data-net="+7V4_BOAT" transform="translate(1264,108)">
+                <line x1="0" y1="0" x2="0" y2="-16" stroke="var(--wire-gnd)" stroke-width="2" />
+                <line x1="-18" y1="-16" x2="18" y2="-16" stroke="var(--wire-gnd)" stroke-width="2.4" />
+                <text x="0" y="-22" fill="var(--wire-gnd)">+7V4_BOAT</text>
+              </g>
+              <g class="net-el" data-net="GND" transform="translate(1264,242)">
+                <line x1="0" y1="0" x2="0" y2="10" stroke="var(--wire-gnd)" stroke-width="1.6" />
+                <polygon points="-7,10 7,10 0,18" fill="none" stroke="var(--wire-gnd)" stroke-width="1.5" />
+              </g>
+              <g class="net-el" data-net="+7V4_BOAT" transform="translate(1264,290)">
+                <line x1="0" y1="0" x2="0" y2="-16" stroke="var(--wire-gnd)" stroke-width="2" />
+                <line x1="-18" y1="-16" x2="18" y2="-16" stroke="var(--wire-gnd)" stroke-width="2.4" />
+                <text x="0" y="-22" fill="var(--wire-gnd)">+7V4_BOAT</text>
+              </g>
+              <g class="net-el" data-net="GND" transform="translate(1264,424)">
+                <line x1="0" y1="0" x2="0" y2="8" stroke="var(--wire-gnd)" stroke-width="1.6" />
+                <polygon points="-7,8 7,8 0,15" fill="none" stroke="var(--wire-gnd)" stroke-width="1.5" />
+              </g>
+              <!-- Servo GH-S37D (+4V7_SERVO centered at x=1267) -->
+              <g class="net-el" data-net="+4V7_SERVO" transform="translate(1267,790)">
+                <line x1="0" y1="0" x2="0" y2="-16" stroke="var(--wire-pwr)" stroke-width="2" />
+                <line x1="-22" y1="-16" x2="22" y2="-16" stroke="var(--wire-pwr)" stroke-width="2.4" />
+                <text x="0" y="-22" fill="var(--wire-pwr)" font-size="9">+4V7_SERVO</text>
+              </g>
+            </g>
+
+            <!-- ============ COMPONENTS ============ -->
+
+            <!-- BT1: Boat Original 2S 7.4V -->
+            <g class="comp-group" data-id="BT1" transform="translate(70,92)">
+              <text x="0" y="-7" fill="var(--designator)" font-size="11.5" font-weight="700">BT1</text>
+              <rect class="comp-body" x="0" y="0" width="120" height="72" fill="var(--rc-fill)" stroke="var(--rc-stroke)" stroke-width="1.6" />
+              <text x="60" y="25" fill="var(--pin-text)" font-size="11.5" font-weight="700" text-anchor="middle">Pin 2S (Gốc)</text>
+              <text x="60" y="42" fill="var(--wire-gnd)" font-size="10.5" font-weight="700" text-anchor="middle">7.4V Nom</text>
+              <text x="60" y="57" fill="var(--pin-text)" font-size="8.8" text-anchor="middle">RC1 &amp; BTS7960 (U4/U5)</text>
+            </g>
+
+            <!-- BT2: External 3S 12V -->
+            <g class="comp-group" data-id="BT2" transform="translate(70,198)">
+              <text x="0" y="-7" fill="var(--designator)" font-size="11.5" font-weight="700">BT2</text>
+              <rect class="comp-body" x="0" y="0" width="120" height="72" fill="var(--pwr-fill)" stroke="var(--pwr-stroke)" stroke-width="1.8" />
+              <text x="60" y="25" fill="var(--pin-text)" font-size="11.5" font-weight="700" text-anchor="middle">Pin 3S (Ngoài)</text>
+              <text x="60" y="42" fill="var(--wire-pwr)" font-size="10.5" font-weight="700" text-anchor="middle">12V (11.1–12.6V)</text>
+              <text x="60" y="57" fill="var(--pin-text)" font-size="8.8" text-anchor="middle">Chỉ nuôi U6 &amp; U7</text>
+            </g>
+
+            <!-- U6: NM03044 Buck 12A -->
+            <g class="comp-group" data-id="U6" transform="translate(290,96)">
+              <text x="0" y="-7" fill="var(--designator)" font-size="11.5" font-weight="700">U6</text>
+              <rect class="comp-body" x="0" y="0" width="150" height="66" fill="var(--pwr-fill)" stroke="var(--pwr-stroke)" stroke-width="1.6" />
+              <text x="75" y="24" fill="var(--pin-text)" font-size="11" font-weight="700" text-anchor="middle">NM03044 (Buck 12A)</text>
+              <text x="75" y="41" fill="var(--comment)" font-size="10.5" text-anchor="middle">12V → 5.1V / 12A</text>
+              <text x="75" y="56" fill="var(--pin-text)" font-size="9" text-anchor="middle">Pi 5, MCU, K1 DC+</text>
+            </g>
+
+            <!-- U7: XL4015 #2 -->
+            <g class="comp-group" data-id="U7" transform="translate(290,198)">
+              <text x="0" y="-7" fill="var(--designator)" font-size="11.5" font-weight="700">U7</text>
+              <rect class="comp-body" x="0" y="0" width="150" height="66" fill="var(--ic-fill)" stroke="var(--ic-stroke)" stroke-width="1.8" />
+              <text x="75" y="25" fill="var(--pin-text)" font-size="11.5" font-weight="700" text-anchor="middle">XL4015 #2</text>
+              <text x="75" y="42" fill="var(--comment)" font-size="10.5" font-weight="700" text-anchor="middle">12V → 4.70–4.80V!</text>
+              <text x="75" y="56" fill="var(--pin-text)" font-size="9" text-anchor="middle">GH-S37D Servo Rail</text>
+            </g>
+
+            <!-- U1 Raspberry Pi 5 -->
+            <g class="comp-group" data-id="U1" transform="translate(70,388)">
+              <text x="0" y="-7" fill="var(--designator)" font-size="11.5" font-weight="700">U1</text>
+              <rect class="comp-body" x="0" y="0" width="275" height="100" fill="var(--ic-fill)" stroke="var(--ic-stroke)" stroke-width="1.8" />
+              <text x="137" y="28" fill="var(--pin-text)" font-size="13" font-weight="700" text-anchor="middle">RASPBERRY PI 5</text>
+              <text x="137" y="46" fill="var(--comment)" font-size="10.5" text-anchor="middle">ROS 2 • Nav2 • EKF • AI</text>
+              <text x="137" y="64" fill="var(--pin-text)" font-size="9.5" text-anchor="middle">/dev/ttyAMA0 @ 921600</text>
+              <text x="267" y="25" fill="var(--pin-text)" font-size="9.5" text-anchor="end">GPIO14 TX</text>
+              <text x="267" y="47" fill="var(--pin-text)" font-size="9.5" text-anchor="end">GPIO15 RX</text>
+              <text x="267" y="69" fill="var(--pin-text)" font-size="9.2" text-anchor="end">USB/UART GPS</text>
+              <text x="267" y="91" fill="var(--pin-text)" font-size="9.5" text-anchor="end">CAM0 CSI</text>
+            </g>
+
+            <!-- U3 GY-85 -->
+            <g class="comp-group" data-id="U3" transform="translate(70,610)">
+              <text x="0" y="-7" fill="var(--designator)" font-size="11.5" font-weight="700">U3</text>
+              <rect class="comp-body" x="0" y="0" width="275" height="90" fill="var(--ic-fill)" stroke="var(--ic-stroke)" stroke-width="1.8" />
+              <text x="137" y="25" fill="var(--pin-text)" font-size="12.5" font-weight="700" text-anchor="middle">GY-85 (9-DOF IMU)</text>
+              <text x="137" y="44" fill="var(--comment)" font-size="10" text-anchor="middle">ADXL345 • ITG3205 • HMC/QMC</text>
+              <text x="137" y="62" fill="var(--pin-text)" font-size="9.5" text-anchor="middle">I2C2 Fast Mode (400 kHz)</text>
+              <text x="267" y="32" fill="var(--pin-text)" font-size="9.5" text-anchor="end">SCL</text>
+              <text x="267" y="67" fill="var(--pin-text)" font-size="9.5" text-anchor="end">SDA</text>
+            </g>
+
+            <!-- RC1: Boat Original Motor Supply -->
+            <g class="comp-group" data-id="RC1" transform="translate(70,806)">
+              <text x="0" y="-6" fill="var(--designator)" font-size="11.5" font-weight="700">RC1</text>
+              <rect class="comp-body" x="0" y="0" width="275" height="100" fill="var(--rc-fill)" stroke="var(--rc-stroke)" stroke-width="1.8" />
+              <text x="115" y="28" fill="var(--pin-text)" font-size="12" font-weight="700" text-anchor="middle">MẠCH GỐC THUYỀN</text>
+              <text x="115" y="45" fill="var(--pin-text)" font-size="9.8" text-anchor="middle">(Nguồn động cơ RC gốc)</text>
+              <text x="115" y="63" fill="var(--wire-gnd)" font-size="9.5" font-weight="700" text-anchor="middle">ACTIVE KHI RELAY = OFF (NC)</text>
+              <text x="115" y="80" fill="var(--text-muted)" font-size="9" text-anchor="middle">Cấp trực tiếp vào K1 NC1..4</text>
+              <text x="267" y="20" fill="var(--pin-text)" font-size="9" text-anchor="end">M1+</text>
+              <text x="267" y="44" fill="var(--pin-text)" font-size="9" text-anchor="end">M1−</text>
+              <text x="267" y="68" fill="var(--pin-text)" font-size="9" text-anchor="end">M2+</text>
+              <text x="267" y="92" fill="var(--pin-text)" font-size="9" text-anchor="end">M2−</text>
+            </g>
+
+            <!-- U2 STM32F407G-DISC1 / STM32F407VGT6 -->
+            <g class="comp-group" data-id="U2" transform="translate(686,140)">
+              <text x="0" y="-8" fill="var(--designator)" font-size="13" font-weight="700">U2</text>
+              <rect class="comp-body" x="0" y="0" width="230" height="572" fill="var(--ic-fill)" stroke="var(--ic-stroke)" stroke-width="2.2" />
+              <text x="115" y="28" fill="var(--pin-text)" font-size="13.5" font-weight="700" text-anchor="middle">STM32F407VGT6</text>
+              <text x="115" y="45" fill="var(--comment)" font-size="10.5" text-anchor="middle">STM32F407G-DISC1</text>
+              <text x="115" y="61" fill="var(--pin-text)" font-size="9.5" text-anchor="middle">168 MHz • FreeRTOS (TIM6)</text>
+              <text x="115" y="76" fill="var(--pin-text)" font-size="9" text-anchor="middle">CubeMX 6.19.0 • FW_F4 1.28.3</text>
+
+              <text x="44" y="14" fill="var(--pin-text)" font-size="9.5" text-anchor="middle">5V</text>
+              <text x="179" y="14" fill="var(--pin-text)" font-size="9.5" text-anchor="middle">3V3</text>
+              <text x="115" y="562" fill="var(--pin-text)" font-size="10" text-anchor="middle">VSS / GND</text>
+
+              <!-- Left Pins -->
+              <g font-family="ui-monospace, Consolas, monospace" font-size="10" fill="var(--pin-text)">
+                <text x="8" y="164">PA3 / USART2_RX</text>
+                <text x="8" y="204">PA2 / USART2_TX</text>
+                <text x="14" y="221" font-size="8.5" fill="var(--text-muted)">DMA1_S5 / S6 (921600)</text>
+                <text x="14" y="235" font-size="8.2" fill="var(--wire-warn)">2× 470Ω nối tiếp TX/RX</text>
+                <line x1="0" y1="265" x2="230" y2="265" stroke="var(--ic-stroke)" stroke-width="0.6" stroke-dasharray="3 3" />
+                <text x="8" y="344">PB10 / I2C2_SCL</text>
+                <text x="8" y="384">PB11 / I2C2_SDA</text>
+              </g>
+
+              <!-- Right Pins -->
+              <g font-family="ui-monospace, Consolas, monospace" font-size="10" fill="var(--pin-text)" text-anchor="end">
+                <text x="222" y="104">PE9 / TIM1_CH1</text>
+                <text x="222" y="140">PE11 / TIM1_CH2</text>
+                <text x="222" y="190">PE13 / TIM1_CH3</text>
+                <text x="222" y="226">PE14 / TIM1_CH4</text>
+                <text x="222" y="256">PE7 / BTS_EN</text>
+                <line x1="0" y1="270" x2="230" y2="270" stroke="var(--ic-stroke)" stroke-width="0.6" stroke-dasharray="3 3" />
+                <text x="222" y="302">PB0 / TIM3_CH3</text>
+                <text x="222" y="338">PB1 / TIM3_CH4</text>
+                <line x1="0" y1="370" x2="230" y2="370" stroke="var(--ic-stroke)" stroke-width="0.6" stroke-dasharray="3 3" />
+                <text x="222" y="408">PD0 / RELAY_CH1</text>
+                <text x="222" y="444">PD1 / RELAY_CH2</text>
+                <text x="222" y="480">PD2 / RELAY_CH3</text>
+                <text x="222" y="516">PD3 / RELAY_CH4</text>
+              </g>
+            </g>
+
+            <!-- U4 BTS7960 Left -->
+            <g class="comp-group" data-id="U4" transform="translate(1176,108)">
+              <text x="0" y="-7" fill="var(--designator)" font-size="11.5" font-weight="700">U4</text>
+              <rect class="comp-body" x="0" y="0" width="176" height="134" fill="var(--ic-fill)" stroke="var(--ic-stroke)" stroke-width="1.8" />
+              <text x="88" y="25" fill="var(--pin-text)" font-size="12" font-weight="700" text-anchor="middle">BTS7960 (LEFT)</text>
+              <text x="88" y="42" fill="var(--comment)" font-size="10" text-anchor="middle">43A H-Bridge • 16 kHz</text>
+              <text x="8" y="61" fill="var(--pin-text)" font-size="10">RPWM</text>
+              <text x="8" y="92" fill="var(--pin-text)" font-size="10">LPWM</text>
+              <text x="8" y="116" fill="var(--pin-text)" font-size="10">R/L_EN</text>
+              <text x="168" y="61" fill="var(--pin-text)" font-size="10" text-anchor="end">M+</text>
+              <text x="168" y="92" fill="var(--pin-text)" font-size="10" text-anchor="end">M−</text>
+              <text x="88" y="129" fill="var(--wire-warn)" font-size="8.5" text-anchor="middle">VCC logic: 3.3V • Out → K1 NO</text>
+            </g>
+
+            <!-- M1 -->
+            <g class="comp-group" data-id="M1" transform="translate(1548,120)">
+              <text x="40" y="-7" fill="var(--designator)" font-size="11.5" font-weight="700" text-anchor="middle">M1</text>
+              <circle class="comp-body" cx="40" cy="46" r="38" fill="var(--ic-fill)" stroke="var(--ic-stroke)" stroke-width="2" />
+              <text x="40" y="44" fill="var(--pin-text)" font-size="15" font-weight="700" text-anchor="middle">M</text>
+              <text x="40" y="62" fill="var(--comment)" font-size="10" text-anchor="middle">RS-390 L</text>
+            </g>
+
+            <!-- U5 BTS7960 Right -->
+            <g class="comp-group" data-id="U5" transform="translate(1176,290)">
+              <text x="0" y="-7" fill="var(--designator)" font-size="11.5" font-weight="700">U5</text>
+              <rect class="comp-body" x="0" y="0" width="176" height="134" fill="var(--ic-fill)" stroke="var(--ic-stroke)" stroke-width="1.8" />
+              <text x="88" y="25" fill="var(--pin-text)" font-size="12" font-weight="700" text-anchor="middle">BTS7960 (RIGHT)</text>
+              <text x="88" y="42" fill="var(--comment)" font-size="10" text-anchor="middle">43A H-Bridge • 16 kHz</text>
+              <text x="8" y="61" fill="var(--pin-text)" font-size="10">RPWM</text>
+              <text x="8" y="92" fill="var(--pin-text)" font-size="10">LPWM</text>
+              <text x="8" y="116" fill="var(--pin-text)" font-size="10">R/L_EN</text>
+              <text x="168" y="61" fill="var(--pin-text)" font-size="10" text-anchor="end">M+</text>
+              <text x="168" y="92" fill="var(--pin-text)" font-size="10" text-anchor="end">M−</text>
+              <text x="88" y="129" fill="var(--wire-warn)" font-size="8.5" text-anchor="middle">VCC logic: 3.3V • Out → K1 NO</text>
+            </g>
+
+            <!-- M2 -->
+            <g class="comp-group" data-id="M2" transform="translate(1548,302)">
+              <text x="40" y="-7" fill="var(--designator)" font-size="11.5" font-weight="700" text-anchor="middle">M2</text>
+              <circle class="comp-body" cx="40" cy="46" r="38" fill="var(--ic-fill)" stroke="var(--ic-stroke)" stroke-width="2" />
+              <text x="40" y="44" fill="var(--pin-text)" font-size="15" font-weight="700" text-anchor="middle">M</text>
+              <text x="40" y="62" fill="var(--comment)" font-size="10" text-anchor="middle">RS-390 R</text>
+            </g>
+
+            <!-- K1: Minimal 4-Ch Relay Module -->
+            <g class="comp-group" data-id="K1" transform="translate(1233,492)">
+              <text x="0" y="-5" fill="var(--designator)" font-size="11.5" font-weight="700">K1</text>
+              <rect class="comp-body" x="0" y="0" width="236" height="212" fill="var(--ic-fill)" stroke="var(--ic-stroke)" stroke-width="2" />
+              <text x="118" y="15" fill="var(--pin-text)" font-size="11" font-weight="700" text-anchor="middle">RELAY 4-CH (SPDT)</text>
+              <text x="118" y="28" fill="var(--comment)" font-size="8.6" text-anchor="middle">COM=Motor • NC=Thuyền • NO=BTS M+/−</text>
+              <line x1="0" y1="34" x2="236" y2="34" stroke="var(--ic-stroke)" stroke-width="0.8" />
+
+              <!-- Left: Power & IN1..IN4 -->
+              <g font-family="ui-monospace, Consolas, monospace" font-size="9.5" fill="var(--pin-text)">
+                <text x="8" y="53" fill="var(--wire-pwr)" font-weight="700">DC+</text>
+                <text x="8" y="73" fill="var(--wire-gnd)" font-weight="700">DC−</text>
+                <line x1="0" y1="83" x2="68" y2="83" stroke="var(--ic-stroke)" stroke-width="0.6" stroke-dasharray="2 2" />
+                <text x="8" y="106">IN1</text>
+                <text x="8" y="135">IN2</text>
+                <text x="8" y="164">IN3</text>
+                <text x="8" y="193">IN4</text>
+              </g>
+
+              <line x1="68" y1="34" x2="68" y2="212" stroke="var(--ic-stroke)" stroke-width="0.7" stroke-dasharray="3 3" />
+
+              <!-- Right: 4 equal SPDT rows -->
+              <g font-family="ui-monospace, Consolas, monospace" font-size="8.8" fill="var(--pin-text)">
+                <text x="76" y="61" fill="var(--text-muted)">CH1</text>
+                <line x1="112" y1="48" x2="152" y2="48" stroke="var(--wire-pwr)" stroke-width="1.2" />
+                <line x1="152" y1="61" x2="176" y2="61" stroke="var(--wire-gnd)" stroke-width="1.2" />
+                <line x1="152" y1="74" x2="176" y2="74" stroke="var(--wire-sig)" stroke-width="1" />
+                <line x1="152" y1="48" x2="172" y2="61" stroke="var(--wire-gnd)" stroke-width="1.7" />
+                <text x="228" y="51" text-anchor="end" font-weight="700">COM1</text>
+                <text x="228" y="64" text-anchor="end" fill="var(--wire-gnd)" font-weight="700">NC1</text>
+                <text x="228" y="76" text-anchor="end">NO1</text>
+                <line x1="68" y1="79" x2="236" y2="79" stroke="var(--ic-stroke)" stroke-width="0.5" stroke-dasharray="2 2" />
+
+                <text x="76" y="105" fill="var(--text-muted)">CH2</text>
+                <line x1="112" y1="92" x2="152" y2="92" stroke="var(--wire-pwr)" stroke-width="1.2" />
+                <line x1="152" y1="105" x2="176" y2="105" stroke="var(--wire-gnd)" stroke-width="1.2" />
+                <line x1="152" y1="118" x2="176" y2="118" stroke="var(--wire-sig)" stroke-width="1" />
+                <line x1="152" y1="92" x2="172" y2="105" stroke="var(--wire-gnd)" stroke-width="1.7" />
+                <text x="228" y="95" text-anchor="end" font-weight="700">COM2</text>
+                <text x="228" y="108" text-anchor="end" fill="var(--wire-gnd)" font-weight="700">NC2</text>
+                <text x="228" y="120" text-anchor="end">NO2</text>
+                <line x1="68" y1="123" x2="236" y2="123" stroke="var(--ic-stroke)" stroke-width="0.5" stroke-dasharray="2 2" />
+
+                <text x="76" y="149" fill="var(--text-muted)">CH3</text>
+                <line x1="112" y1="136" x2="152" y2="136" stroke="var(--wire-pwr)" stroke-width="1.2" />
+                <line x1="152" y1="149" x2="176" y2="149" stroke="var(--wire-gnd)" stroke-width="1.2" />
+                <line x1="152" y1="162" x2="176" y2="162" stroke="var(--wire-sig)" stroke-width="1" />
+                <line x1="152" y1="136" x2="172" y2="149" stroke="var(--wire-gnd)" stroke-width="1.7" />
+                <text x="228" y="139" text-anchor="end" font-weight="700">COM3</text>
+                <text x="228" y="152" text-anchor="end" fill="var(--wire-gnd)" font-weight="700">NC3</text>
+                <text x="228" y="164" text-anchor="end">NO3</text>
+                <line x1="68" y1="167" x2="236" y2="167" stroke="var(--ic-stroke)" stroke-width="0.5" stroke-dasharray="2 2" />
+
+                <text x="76" y="193" fill="var(--text-muted)">CH4</text>
+                <line x1="112" y1="180" x2="152" y2="180" stroke="var(--wire-pwr)" stroke-width="1.2" />
+                <line x1="152" y1="193" x2="176" y2="193" stroke="var(--wire-gnd)" stroke-width="1.2" />
+                <line x1="152" y1="206" x2="176" y2="206" stroke="var(--wire-sig)" stroke-width="1" />
+                <line x1="152" y1="180" x2="172" y2="193" stroke="var(--wire-gnd)" stroke-width="1.7" />
+                <text x="228" y="183" text-anchor="end" font-weight="700">COM4</text>
+                <text x="228" y="196" text-anchor="end" fill="var(--wire-gnd)" font-weight="700">NC4</text>
+                <text x="228" y="208" text-anchor="end">NO4</text>
+              </g>
+            </g>
+
+            <!-- SV1 GH-S37D (Pan CH3) -->
+            <g class="comp-group" data-id="SV1" transform="translate(1188,790)">
+              <text x="0" y="-6" fill="var(--designator)" font-size="11.5" font-weight="700">SV1</text>
+              <rect class="comp-body" x="0" y="0" width="158" height="64" fill="var(--ic-fill)" stroke="var(--ic-stroke)" stroke-width="1.8" />
+              <text x="79" y="22" fill="var(--pin-text)" font-size="11.5" font-weight="700" text-anchor="middle">GH-S37D (CH3)</text>
+              <text x="79" y="38" fill="var(--comment)" font-size="9.5" text-anchor="middle">PB0 • Pan ±85°</text>
+              <text x="79" y="53" fill="var(--pin-text)" font-size="9" text-anchor="middle">556–2444 µs @ 50Hz</text>
+            </g>
+
+            <!-- SV2 Tilt Servo (CH4) -->
+            <g class="comp-group" data-id="SV2" transform="translate(1188,868)">
+              <text x="0" y="-4" fill="var(--designator)" font-size="10.5" font-weight="700">SV2</text>
+              <rect class="comp-body" x="0" y="0" width="158" height="44" fill="var(--ic-fill)" stroke="var(--ic-stroke)" stroke-width="1.6" />
+              <text x="79" y="19" fill="var(--pin-text)" font-size="10.5" font-weight="700" text-anchor="middle">Tilt Servo (CH4)</text>
+              <text x="79" y="34" fill="var(--comment)" font-size="9" text-anchor="middle">PB1 • ±85° (556–2444µs)</text>
+            </g>
+
+            <!-- CAM1 Pi Cam 3 (IMX708) + B0283 -->
+            <g class="comp-group" data-id="CAM1" transform="translate(1492,802)">
+              <text x="0" y="-7" fill="var(--designator)" font-size="11.5" font-weight="700">CAM1</text>
+              <rect class="comp-body" x="0" y="0" width="156" height="80" fill="var(--ic-fill)" stroke="var(--ic-stroke)" stroke-width="1.8" />
+              <text x="78" y="29" fill="var(--pin-text)" font-size="11" font-weight="700" text-anchor="middle">Pi Cam 3 (IMX708)</text>
+              <text x="78" y="47" fill="var(--comment)" font-size="9.5" text-anchor="middle">Khung Pan-Tilt B0283</text>
+              <text x="78" y="64" fill="var(--pin-text)" font-size="9" text-anchor="middle">FPC 500mm → Pi 5</text>
+            </g>
+
+            <!-- GPS1: u-blox NEO-M8N / M10 -->
+            <g class="comp-group" data-id="GPS1" transform="translate(684,828)">
+              <text x="0" y="-5" fill="var(--designator)" font-size="11" font-weight="700">GPS1</text>
+              <rect class="comp-body" x="0" y="0" width="235" height="74" fill="var(--ic-fill)" stroke="var(--ic-stroke)" stroke-width="1.8" />
+              <text x="108" y="23" fill="var(--pin-text)" font-size="11.5" font-weight="700" text-anchor="middle">u-blox NEO-M8N / M10</text>
+              <text x="108" y="40" fill="var(--comment)" font-size="9.5" text-anchor="middle">NMEA / UBX • /gps/fix</text>
+              <text x="108" y="56" fill="var(--text-muted)" font-size="8.8" text-anchor="middle">enable_gps (navsat_transform)</text>
+              <text x="8" y="26" fill="var(--wire-pwr)" font-size="9" font-weight="700">VCC</text>
+              <text x="8" y="52" fill="var(--wire-gnd)" font-size="9" font-weight="700">GND</text>
+              <text x="227" y="26" fill="var(--pin-text)" font-size="9" text-anchor="end">TX</text>
+              <text x="227" y="52" fill="var(--pin-text)" font-size="9" text-anchor="end">RX</text>
+            </g>
+
+            <!-- Altium Title Block -->
+            <g transform="translate(1064,938)" font-family="ui-monospace, Consolas, monospace">
+              <rect x="0" y="0" width="608" height="84" fill="var(--title-bg)" stroke="var(--border-stroke)" stroke-width="1.6" />
+              <line x1="0" y1="28" x2="608" y2="28" stroke="var(--border-stroke)" stroke-width="1" />
+              <line x1="0" y1="56" x2="608" y2="56" stroke="var(--border-stroke)" stroke-width="1" />
+              <line x1="385" y1="0" x2="385" y2="84" stroke="var(--border-stroke)" stroke-width="1" />
+              <line x1="498" y1="28" x2="498" y2="84" stroke="var(--border-stroke)" stroke-width="1" />
+
+              <text x="8" y="18" fill="var(--zone-text)" font-size="10">Title:</text>
+              <text x="52" y="18" fill="var(--pin-text)" font-size="12" font-weight="700">USV Autonomous Boat — RC/Auto Fail-Safe MUX</text>
+              <text x="393" y="18" fill="var(--zone-text)" font-size="10">Size:</text>
+              <text x="430" y="18" fill="var(--pin-text)" font-size="11.5" font-weight="700">A3</text>
+              <text x="488" y="18" fill="var(--zone-text)" font-size="10">Pkg:</text>
+              <text x="522" y="18" fill="var(--pin-text)" font-size="11" font-weight="700">LQFP100</text>
+
+              <text x="8" y="46" fill="var(--zone-text)" font-size="10">File:</text>
+              <text x="48" y="46" fill="var(--designator)" font-size="11" font-weight="700">USV_STM32F407_MAIN.SchDoc</text>
+              <text x="393" y="46" fill="var(--zone-text)" font-size="10">Date:</text>
+              <text x="427" y="46" fill="var(--pin-text)" font-size="10">2026-12-24</text>
+              <text x="506" y="46" fill="var(--zone-text)" font-size="10">Sheet:</text>
+              <text x="552" y="46" fill="var(--pin-text)" font-size="10.5">1 / 1</text>
+
+              <text x="8" y="74" fill="var(--zone-text)" font-size="10">Source:</text>
+              <text x="58" y="74" fill="var(--pin-text)" font-size="10">Rev C4 • DISC1 • NM03044 12A • 0.55×0.32×0.20m</text>
+              <text x="393" y="74" fill="var(--zone-text)" font-size="10">Style:</text>
+              <text x="435" y="74" fill="var(--pin-text)" font-size="10" font-weight="700">Altium</text>
+              <text x="506" y="74" fill="var(--zone-text)" font-size="10">Rev:</text>
+              <text x="544" y="74" fill="var(--pin-text)" font-size="10.5" font-weight="700">C4</text>
+            </g>
+          </g>
+        </svg>
+      </div>
+
+      <aside class="inspector" id="inspector">
+        <div class="px-3 py-2 font-semibold border-b" style="border-color:var(--panel-border);">
+          Properties — RC/Auto Relay MUX
+        </div>
+        <div id="inspector-body" class="p-3 space-y-3"></div>
+      </aside>
+    </div>
+
+    <div class="statusbar">
+      <span id="status-left">Fail-Safe MUX Mode • K1 OFF (NC) = RC Remote | K1 ON (NO) = Pi 5 / STM32</span>
+      <span id="status-right">X: 0 Y: 0 | Grid: 10px | Style: Classic Cream</span>
+    </div>
+  </div>
+
+  <script>
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const netLayer = document.getElementById("net-labels-layer");
+
+    function addNetStub({ x, y, dir, net, text, stub = 16, width = 88, isBus = false, color }) {
+      const g = document.createElementNS(SVG_NS, "g");
+      g.setAttribute("class", "net-el");
+      g.setAttribute("data-net", net);
+
+      const s = dir === "right" ? 1 : -1;
+      const x1 = x + s * stub;
+      const strokeColor = color || (isBus ? "var(--wire-bus)" : "var(--wire-sig)");
+
+      const line = document.createElementNS(SVG_NS, "line");
+      line.setAttribute("x1", x); line.setAttribute("y1", y);
+      line.setAttribute("x2", x1); line.setAttribute("y2", y);
+      line.setAttribute("stroke", strokeColor);
+      line.setAttribute("stroke-width", isBus ? "2.4" : "1.6");
+      if (isBus) line.setAttribute("stroke-dasharray", "6 2");
+      g.appendChild(line);
+
+      const h = 15, tip = 6;
+      const pts = dir === "right"
+        ? `${x1},${y} ${x1 + tip},${y - h / 2} ${x1 + width},${y - h / 2} ${x1 + width},${y + h / 2} ${x1 + tip},${y + h / 2}`
+        : `${x1},${y} ${x1 - tip},${y - h / 2} ${x1 - width},${y - h / 2} ${x1 - width},${y + h / 2} ${x1 - tip},${y + h / 2}`;
+
+      const poly = document.createElementNS(SVG_NS, "polygon");
+      poly.setAttribute("points", pts);
+      poly.setAttribute("fill", "var(--tag-bg)");
+      poly.setAttribute("stroke", color || (isBus ? "var(--wire-bus)" : "var(--tag-stroke)"));
+      poly.setAttribute("stroke-width", "1.1");
+      g.appendChild(poly);
+
+      const label = document.createElementNS(SVG_NS, "text");
+      label.setAttribute("x", dir === "right" ? x1 + tip + 4 : x1 - tip - 4);
+      label.setAttribute("y", y + 3.2);
+      label.setAttribute("fill", color || (isBus ? "var(--wire-bus)" : "var(--net-label)"));
+      label.setAttribute("font-family", "ui-monospace, Consolas, monospace");
+      label.setAttribute("font-size", "9.2");
+      label.setAttribute("font-weight", "700");
+      label.setAttribute("text-anchor", dir === "right" ? "start" : "end");
+      label.textContent = text || net;
+      g.appendChild(label);
+
+      netLayer.appendChild(g);
+    }
+
+    const STUBS = [
+      // Raspberry Pi 5
+      { x: 345, y: 409, dir: "right", net: "USART2_RX", text: "USART2_RX", width: 82 },
+      { x: 345, y: 431, dir: "right", net: "USART2_TX", text: "USART2_TX", width: 82 },
+      { x: 345, y: 453, dir: "right", net: "GPS_TX,GPS_RX", text: "GPS_TX / RX", width: 86, color: "var(--wire-gnd)" },
+      { x: 345, y: 475, dir: "right", net: "CSI_FPC", text: "CSI_FPC_500MM", width: 106, isBus: true },
+
+      // GPS1
+      { x: 684, y: 851, dir: "left", net: "+5V1_SYS", text: "+5V1_SYS", stub: 14, width: 72, color: "var(--wire-pwr)" },
+      { x: 684, y: 877, dir: "left", net: "GND", text: "GND", stub: 14, width: 52, color: "var(--wire-gnd)" },
+      { x: 919, y: 851, dir: "right", net: "GPS_TX", text: "GPS_TX", stub: 14, width: 68, color: "var(--wire-gnd)" },
+      { x: 919, y: 877, dir: "right", net: "GPS_RX", text: "GPS_RX", stub: 14, width: 68, color: "var(--wire-gnd)" },
+
+      // GY-85
+      { x: 345, y: 638, dir: "right", net: "I2C2_SCL", text: "I2C2_SCL", width: 80 },
+      { x: 345, y: 673, dir: "right", net: "I2C2_SDA", text: "I2C2_SDA", width: 80 },
+
+      // RC1
+      { x: 345, y: 823, dir: "right", net: "BOAT_M1_P", text: "BOAT_M1+", width: 78, color: "var(--wire-gnd)" },
+      { x: 345, y: 847, dir: "right", net: "BOAT_M1_N", text: "BOAT_M1−", width: 78, color: "var(--wire-gnd)" },
+      { x: 345, y: 871, dir: "right", net: "BOAT_M2_P", text: "BOAT_M2+", width: 78, color: "var(--wire-gnd)" },
+      { x: 345, y: 895, dir: "right", net: "BOAT_M2_N", text: "BOAT_M2−", width: 78, color: "var(--wire-gnd)" },
+
+      // STM32 Left
+      { x: 686, y: 300, dir: "left", net: "USART2_RX", text: "USART2_RX", width: 82 },
+      { x: 686, y: 340, dir: "left", net: "USART2_TX", text: "USART2_TX", width: 82 },
+      { x: 686, y: 480, dir: "left", net: "I2C2_SCL", text: "I2C2_SCL", width: 80 },
+      { x: 686, y: 520, dir: "left", net: "I2C2_SDA", text: "I2C2_SDA", width: 80 },
+
+      // STM32 Right
+      { x: 916, y: 240, dir: "right", net: "TIM1_CH1", text: "TIM1_CH1", width: 78 },
+      { x: 916, y: 276, dir: "right", net: "TIM1_CH2", text: "TIM1_CH2", width: 78 },
+      { x: 916, y: 326, dir: "right", net: "TIM1_CH3", text: "TIM1_CH3", width: 78 },
+      { x: 916, y: 362, dir: "right", net: "TIM1_CH4", text: "TIM1_CH4", width: 78 },
+      { x: 916, y: 392, dir: "right", net: "BTS_EN", text: "BTS_EN", width: 78, color: "var(--wire-warn)" },
+      { x: 916, y: 438, dir: "right", net: "TIM3_CH3", text: "TIM3_CH3", width: 78 },
+      { x: 916, y: 474, dir: "right", net: "TIM3_CH4", text: "TIM3_CH4", width: 78 },
+      { x: 916, y: 544, dir: "right", net: "RELAY_CH1", text: "RELAY_CH1", width: 84 },
+      { x: 916, y: 580, dir: "right", net: "RELAY_CH2", text: "RELAY_CH2", width: 84 },
+      { x: 916, y: 616, dir: "right", net: "RELAY_CH3", text: "RELAY_CH3", width: 84 },
+      { x: 916, y: 652, dir: "right", net: "RELAY_CH4", text: "RELAY_CH4", width: 84 },
+
+      // BTS7960 Left & Right
+      { x: 1176, y: 166, dir: "left", net: "TIM1_CH1", text: "TIM1_CH1", stub: 14, width: 76 },
+      { x: 1176, y: 197, dir: "left", net: "TIM1_CH2", text: "TIM1_CH2", stub: 14, width: 76 },
+      { x: 1176, y: 221, dir: "left", net: "BTS_EN", text: "BTS_EN", stub: 14, width: 76, color: "var(--wire-warn)" },
+      { x: 1352, y: 166, dir: "right", net: "BTS_L_MP", text: "BTS_L_M+", stub: 14, width: 76, color: "var(--wire-pwr)" },
+      { x: 1352, y: 197, dir: "right", net: "BTS_L_MN", text: "BTS_L_M−", stub: 14, width: 76 },
+
+      { x: 1176, y: 348, dir: "left", net: "TIM1_CH3", text: "TIM1_CH3", stub: 14, width: 76 },
+      { x: 1176, y: 379, dir: "left", net: "TIM1_CH4", text: "TIM1_CH4", stub: 14, width: 76 },
+      { x: 1176, y: 403, dir: "left", net: "BTS_EN", text: "BTS_EN", stub: 14, width: 76, color: "var(--wire-warn)" },
+      { x: 1352, y: 348, dir: "right", net: "BTS_R_MP", text: "BTS_R_M+", stub: 14, width: 76, color: "var(--wire-pwr)" },
+      { x: 1352, y: 379, dir: "right", net: "BTS_R_MN", text: "BTS_R_M−", stub: 14, width: 76 },
+
+      // M1 & M2 Motors
+      { x: 1550, y: 151, dir: "left", net: "M1_PLUS", text: "M1+", stub: 14, width: 48, color: "var(--wire-pwr)" },
+      { x: 1550, y: 181, dir: "left", net: "M1_MINUS", text: "M1−", stub: 14, width: 48 },
+      { x: 1550, y: 333, dir: "left", net: "M2_PLUS", text: "M2+", stub: 14, width: 48, color: "var(--wire-pwr)" },
+      { x: 1550, y: 363, dir: "left", net: "M2_MINUS", text: "M2−", stub: 14, width: 48 },
+
+      // K1 Left
+      { x: 1233, y: 541, dir: "left", net: "+5V1_SYS", text: "+5V1_SYS", stub: 14, width: 84, color: "var(--wire-pwr)" },
+      { x: 1233, y: 561, dir: "left", net: "GND", text: "GND", stub: 14, width: 84, color: "var(--wire-gnd)" },
+      { x: 1233, y: 594, dir: "left", net: "RELAY_CH1", text: "RELAY_CH1", stub: 14, width: 84 },
+      { x: 1233, y: 623, dir: "left", net: "RELAY_CH2", text: "RELAY_CH2", stub: 14, width: 84 },
+      { x: 1233, y: 652, dir: "left", net: "RELAY_CH3", text: "RELAY_CH3", stub: 14, width: 84 },
+      { x: 1233, y: 681, dir: "left", net: "RELAY_CH4", text: "RELAY_CH4", stub: 14, width: 84 },
+
+      // K1 Right
+      { x: 1469, y: 540, dir: "right", net: "M1_PLUS", text: "M1+ (MOTOR L)", stub: 14, width: 118, color: "var(--wire-pwr)" },
+      { x: 1469, y: 553, dir: "right", net: "BOAT_M1_P", text: "BOAT_M1+ (RC)", stub: 14, width: 118, color: "var(--wire-gnd)" },
+      { x: 1469, y: 566, dir: "right", net: "BTS_L_MP", text: "BTS_L_M+ (U4)", stub: 14, width: 118 },
+      { x: 1469, y: 584, dir: "right", net: "M1_MINUS", text: "M1− (MOTOR L)", stub: 14, width: 118, color: "var(--wire-pwr)" },
+      { x: 1469, y: 597, dir: "right", net: "BOAT_M1_N", text: "BOAT_M1− (RC)", stub: 14, width: 118, color: "var(--wire-gnd)" },
+      { x: 1469, y: 610, dir: "right", net: "BTS_L_MN", text: "BTS_L_M− (U4)", stub: 14, width: 118 },
+      { x: 1469, y: 628, dir: "right", net: "M2_PLUS", text: "M2+ (MOTOR R)", stub: 14, width: 118, color: "var(--wire-pwr)" },
+      { x: 1469, y: 641, dir: "right", net: "BOAT_M2_P", text: "BOAT_M2+ (RC)", stub: 14, width: 118, color: "var(--wire-gnd)" },
+      { x: 1469, y: 654, dir: "right", net: "BTS_R_MP", text: "BTS_R_M+ (U5)", stub: 14, width: 118 },
+      { x: 1469, y: 672, dir: "right", net: "M2_MINUS", text: "M2− (MOTOR R)", stub: 14, width: 118, color: "var(--wire-pwr)" },
+      { x: 1469, y: 685, dir: "right", net: "BOAT_M2_N", text: "BOAT_M2− (RC)", stub: 14, width: 118, color: "var(--wire-gnd)" },
+      { x: 1469, y: 698, dir: "right", net: "BTS_R_MN", text: "BTS_R_M− (U5)", stub: 14, width: 118 },
+
+      // Servo & Camera
+      { x: 1188, y: 822, dir: "left", net: "TIM3_CH3", text: "TIM3_CH3", stub: 14, width: 78 },
+      { x: 1188, y: 890, dir: "left", net: "TIM3_CH4", text: "TIM3_CH4", stub: 14, width: 78 },
+      { x: 1492, y: 842, dir: "left", net: "CSI_FPC", text: "CSI_FPC", stub: 14, width: 72, isBus: true }
+    ];
+
+    STUBS.forEach(addNetStub);
+
+    const COMPONENTS = {
+      K1: {
+        designator: "K1", name: "Relay 4 kênh (Chuyển nguồn motor)", value: "COM=Motor • NC=Thuyền • NO=BTS",
+        source: "usv_stm32_fw.ioc (PD0..PD3 Active-HIGH) + MAV_CMD_DO_SET_RELAY",
+        notes: "Chuyển trực tiếp 2 dây +/− của từng động cơ RS-390. Điều khiển độc lập từ Pi 5 qua MAV_CMD_DO_SET_RELAY (ch=0: tất cả, ch=1..4: từng kênh; /usv/relay_k1_enable, /usv/relay_k1_mask, /usv/set_relay_k1). Mất kết nối >300ms tự nhả về NC (RC). Lưu ý dừng hẳn motor trước khi chuyển relay!",
+        pins: ["DC+ → +5V1_SYS | DC− → GND", "IN1..IN4 ← RELAY_CH1..4 (PD0..PD3)", "CH1: COM=M1+, NC=BOAT_M1+, NO=BTS_L_M+", "CH2: COM=M1−, NC=BOAT_M1−, NO=BTS_L_M−", "CH3: COM=M2+, NC=BOAT_M2+, NO=BTS_R_M+", "CH4: COM=M2−, NC=BOAT_M2−, NO=BTS_R_M−"]
+      },
+      RC1: { designator: "RC1", name: "Mạch gốc của thuyền (RC)", value: "Nguồn motor mặc định (NC)", source: "User Hardware Wiring", notes: "Cấp nguồn +/− động cơ gốc của thuyền vào chân NC1..4 của relay K1.", pins: ["M1+ → K1 NC1", "M1− → K1 NC2", "M2+ → K1 NC3", "M2− → K1 NC4"] },
+      U4: { designator: "U4", name: "BTS7960 (Left)", value: "43A • 16 kHz PWM", source: "usv_stm32_fw.ioc + usv_actuators.c", notes: "Nhận TIM1_CH1/CH2 và chân khóa cứng BTS_EN (PE7 → R_EN + L_EN) từ STM32; xuất M+/M− vào chân NO1/NO2 của relay K1.", pins: ["RPWM ← TIM1_CH1 (PE9)", "LPWM ← TIM1_CH2 (PE11)", "R_EN + L_EN ← BTS_EN (PE7)", "M+ → K1 NO1 (BTS_L_M+)", "M− → K1 NO2 (BTS_L_M−)"] },
+      U5: { designator: "U5", name: "BTS7960 (Right)", value: "43A • 16 kHz PWM", source: "usv_stm32_fw.ioc + usv_actuators.c", notes: "Nhận TIM1_CH3/CH4 và chân khóa cứng BTS_EN (PE7 → R_EN + L_EN) từ STM32; xuất M+/M− vào chân NO3/NO4 của relay K1.", pins: ["RPWM ← TIM1_CH3 (PE13)", "LPWM ← TIM1_CH4 (PE14)", "R_EN + L_EN ← BTS_EN (PE7)", "M+ → K1 NO3 (BTS_R_M+)", "M− → K1 NO4 (BTS_R_M−)"] },
+      U2: { designator: "U2", name: "STM32F407G-DISC1 (STM32F407VGT6)", value: "168 MHz • LQFP100", source: "usv_stm32_fw.ioc + usv_app.c", notes: "Kit Discovery STM32F407G-DISC1 chạy FreeRTOS 3 tác vụ. Xuất TIM1_CH1..4 + khóa cứng BTS_EN (PE7) tới U4/U5; điều khiển K1 IN1..IN4 qua PD0..PD3 (RELAY_CH1..RELAY_CH4) theo MAV_CMD_DO_SET_RELAY; USART2 921600 bps nối tiếp 2 trở 470Ω bảo vệ; ATTITUDE 50 Hz; Watchdog 300 ms.", pins: ["PE9/PE11 → TIM1_CH1/CH2 (U4 RPWM/LPWM)", "PE13/PE14 → TIM1_CH3/CH4 (U5 RPWM/LPWM)", "PE7 → BTS_EN (U4/U5 R_EN + L_EN)", "PD0..PD3 → RELAY_CH1..RELAY_CH4 (K1 IN1..IN4)", "PA2/PA3 ↔ USART2 qua 2×470Ω (Pi 5)", "PB10/PB11 ↔ I2C2 (GY-85)", "PB0/PB1 → TIM3_CH3/CH4 (50 Hz, ±85°)"] },
+      U1: { designator: "U1", name: "Raspberry Pi 5", value: "ROS 2 Jazzy + AI Host", source: "usv_stm32_real.launch.py", notes: "Chạy song song ngăn xếp ROS 2 Jazzy (GNC) và node Camera AI; giao tiếp MAVLink 2 với STM32 qua /dev/ttyAMA0 @ 921600 bps (nối tiếp 2 trở 470Ω).", pins: ["GPIO14 TX → 470Ω → USART2_RX (PA3)", "GPIO15 RX ← 470Ω ← USART2_TX (PA2)", "USB/UART ↔ GPS_TX / GPS_RX (dự phòng GĐ2)", "CAM0 ↔ CSI_FPC_500MM"] },
+      U3: { designator: "U3", name: "GY-85 (9-DOF IMU)", value: "I2C2 Fast Mode 400kHz", source: "usv_gy85.c + usv_ahrs.c", notes: "ATTITUDE 50 Hz, SCALED_IMU 10 Hz, SERVO_OUTPUT_RAW 5 Hz, HEARTBEAT/SYS_STATUS 1 Hz. Hỗ trợ tự nhận HMC5883L/QMC5883L, đổi dấu FLU→FRD (+1,-1,-1), bù nghiêng R_y·R_x và khôi phục bus i2c2_bus_recover().", pins: ["VCC → +3V3 (<100mA rail DISC1)", "SCL ↔ I2C2_SCL (PB10)", "SDA ↔ I2C2_SDA (PB11)"] },
+      GPS1: { designator: "GPS1", name: "u-blox NEO-M8N / M10", value: "GNSS • /gps/fix", source: "config/ekf_usv_stm32.yaml:45 + usv_stm32_real.launch.py", notes: "Kết nối thẳng lên Raspberry Pi 5 (USB-UART / UART phụ). Bật qua tham số enable_gps:=true để navsat_transform_node xuất /odometry/gps vào EKF.", pins: ["VCC → +5V1_SYS (module có LDO 3.3V)", "GND → GND", "TX → GPS_TX (Pi 5)", "RX ← GPS_RX (Pi 5)"] },
+      M1: { designator: "M1", name: "Motor RS-390 (Left)", value: "7.4V Brushed DC", source: "usv_motor_math.h", notes: "Nhận nguồn từ tiếp điểm chung K1 COM1/COM2 (tự chuyển giữa RC1 ở NC và U4 BTS7960 ở NO). Tháo chân vịt khi bench test.", pins: ["+ ← K1 COM1 (M1+)", "− ← K1 COM2 (M1−)"] },
+      M2: { designator: "M2", name: "Motor RS-390 (Right)", value: "7.4V Brushed DC", source: "usv_motor_math.h", notes: "Nhận nguồn từ tiếp điểm chung K1 COM3/COM4 (tự chuyển giữa RC1 ở NC và U5 BTS7960 ở NO). Tháo chân vịt khi bench test.", pins: ["+ ← K1 COM3 (M2+)", "− ← K1 COM4 (M2−)"] },
+      SV1: { designator: "SV1", name: "Servo GH-S37D (Pan)", value: "PB0 / TIM3_CH3", source: "usv_config.h + usv_actuators.c", notes: "Nguồn 4.70–4.80V từ U7. Dải xung 556–2444 µs tương ứng ±85°, giới hạn tốc độ slew 20 µs/20 ms (90°/s) bảo vệ cáp FFC 500 mm.", pins: ["VCC → +4V7_SERVO", "GND → GND", "SIG ← TIM3_CH3 (PB0)"] },
+      SV2: { designator: "SV2", name: "Tilt Servo (CH4)", value: "PB1 / TIM3_CH4", source: "usv_config.h + usv_actuators.c", notes: "50 Hz, dải xung 556–2444 µs tương ứng ±85°, giới hạn tốc độ slew 90°/s trên MCU.", pins: ["VCC → +4V7_SERVO", "GND → GND", "SIG ← TIM3_CH4 (PB1)"] },
+      CAM1: { designator: "CAM1", name: "Pi Camera Module 3 (IMX708) + B0283", value: "CSI FPC 500mm", source: "usv-ros2.md + bench_test_core_disc1.py", notes: "Cảm biến ảnh Pi Camera Module 3 (Sony IMX708, HFOV 66°) gắn trên khung cơ khí Pan-Tilt Arducam B0283. Giữ độ chùng cáp FPC 500 mm khi quay ±85°.", pins: ["CSI ↔ CSI_FPC_500MM"] },
+      BT1: { designator: "BT1", name: "Pin 2S 7.4V (Nguồn gốc thuyền)", value: "6.6–8.4V DC", source: "User Hardware Spec", notes: "Cấp riêng cho công suất động cơ: mạch gốc RC1 (→ K1 NC) và 2 cầu H BTS7960 U4/U5 (→ K1 NO). Khớp trực tiếp với MOTOR_MAX_DUTY_SCALE = 0.98f.", pins: ["V+ → +7V4_BOAT", "V− → GND"] },
+      BT2: { designator: "BT2", name: "Pin 3S 12V (Nguồn ngoài)", value: "11.1–12.6V DC", source: "User Hardware Spec", notes: "Tách riêng khỏi nguồn động cơ để tránh sụt áp làm reset Raspberry Pi 5 / STM32. Chỉ nuôi Buck U6 (NM03044 12A → 5.1V) và U7 (XL4015 → 4.70–4.80V).", pins: ["V+ → +12V_EXT", "V− → GND"] },
+      U6: { designator: "U6", name: "Module Buck DC 12A (NM03044)", value: "5–32V → 5.1V / 12A", source: "Dual Power Spec (NM03044, China)", notes: "Module hạ áp DC 12A (mã NM03044, xuất xứ Trung Quốc, kích thước 63×52×23 mm, có biến trở chỉnh dòng và bảo vệ ngắn mạch). Hạ áp từ pin 3S 12V cấp nguồn 5.1V cho Pi 5, STM32F407G-DISC1, GPS1 và cuộn hút relay K1 (DC+).", pins: ["IN+ → +12V_EXT", "IN− → GND", "OUT+ → +5V1_SYS", "OUT− → GND"] },
+      U7: { designator: "U7", name: "XL4015 #2 (4.75V)", value: "12V → 4.70–4.80V!", source: "usv_core.h:17-20", notes: "Bắt buộc đo 4.70–4.80V trước khi cắm servo GH-S37D.", pins: ["IN+ → +12V_EXT", "OUT+ → +4V7_SERVO"] }
+    };
+
+    const svg = document.getElementById("sch-svg");
+    const viewport = document.getElementById("viewport");
+    const wrap = document.getElementById("canvas-wrap");
+    const zoomReadout = document.getElementById("zoom-readout");
+    const statusLeft = document.getElementById("status-left");
+    const statusRight = document.getElementById("status-right");
+    const inspector = document.getElementById("inspector");
+    const inspectorBody = document.getElementById("inspector-body");
+    const netSelect = document.getElementById("net-select");
+    const gridLayer = document.getElementById("grid-layer");
+
+    let scale = 1, tx = 0, ty = 0;
+    let isDragging = false, startX = 0, startY = 0, origTx = 0, origTy = 0;
+    let currentTheme = "Classic Cream", gridVisible = true;
+
+    function applyTransform() {
+      viewport.setAttribute("transform", `translate(${tx}, ${ty}) scale(${scale})`);
+      zoomReadout.textContent = `${Math.round(scale * 100)}%`;
+    }
+    function fitToView() { scale = 1; tx = 0; ty = 0; applyTransform(); }
+    function zoomAt(factor, cx = 860, cy = 528) {
+      const ns = Math.max(0.4, Math.min(4.0, scale * factor));
+      const r = ns / scale;
+      tx = cx - (cx - tx) * r; ty = cy - (cy - ty) * r; scale = ns;
+      applyTransform();
+    }
+
+    document.getElementById("btn-zoom-in").onclick = () => zoomAt(1.2);
+    document.getElementById("btn-zoom-out").onclick = () => zoomAt(1 / 1.2);
+    document.getElementById("btn-fit").onclick = fitToView;
+    document.getElementById("btn-grid").onclick = (e) => {
+      gridVisible = !gridVisible; gridLayer.style.display = gridVisible ? "block" : "none";
+      e.currentTarget.classList.toggle("active", gridVisible); updateStatusRight(0, 0);
+    };
+    document.getElementById("btn-theme").onclick = (e) => {
+      const isClassic = document.body.classList.contains("sch-theme-classic");
+      document.body.classList.toggle("sch-theme-classic", !isClassic);
+      document.body.classList.toggle("sch-theme-dark", isClassic);
+      currentTheme = isClassic ? "Altium Dark" : "Classic Cream";
+      e.currentTarget.textContent = isClassic ? "Classic Sheet" : "Dark Mode";
+      updateStatusRight(0, 0);
+    };
+    document.getElementById("btn-inspector").onclick = (e) => {
+      const hidden = inspector.classList.toggle("hidden-panel");
+      e.currentTarget.classList.toggle("active", !hidden);
+    };
+
+    function updateStatusRight(x, y) {
+      statusRight.textContent = `X: ${Math.round(x)}  Y: ${Math.round(y)}  |  Grid: ${gridVisible ? "10px" : "OFF"}  |  Style: ${currentTheme}`;
+    }
+
+    wrap.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const rect = svg.getBoundingClientRect();
+      zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, ((e.clientX - rect.left) / rect.width) * 1720, ((e.clientY - rect.top) / rect.height) * 1056);
+    }, { passive: false });
+    wrap.addEventListener("mousedown", (e) => {
+      if (e.target.closest(".comp-group") || e.target.closest(".net-el")) return;
+      isDragging = true; wrap.classList.add("dragging"); startX = e.clientX; startY = e.clientY; origTx = tx; origTy = ty;
+    });
+    window.addEventListener("mousemove", (e) => {
+      const rect = svg.getBoundingClientRect();
+      const sx = (((e.clientX - rect.left) / rect.width) * 1720 - tx) / scale;
+      const sy = (((e.clientY - rect.top) / rect.height) * 1056 - ty) / scale;
+      if (sx >= 0 && sx <= 1720 && sy >= 0 && sy <= 1056) updateStatusRight(sx, sy);
+      if (!isDragging) return;
+      tx = origTx + ((e.clientX - startX) / rect.width) * 1720;
+      ty = origTy + ((e.clientY - startY) / rect.height) * 1056;
+      applyTransform();
+    });
+    window.addEventListener("mouseup", () => { isDragging = false; wrap.classList.remove("dragging"); });
+    wrap.addEventListener("dblclick", fitToView);
+
+    function highlightNet(netName) {
+      svg.classList.toggle("net-dim", Boolean(netName));
+      svg.querySelectorAll(".net-el").forEach(el => {
+        const nets = (el.dataset.net || "").split(",");
+        el.classList.toggle("net-active", Boolean(netName) && nets.includes(netName));
+      });
+      netSelect.value = netName || "";
+      statusLeft.textContent = netName ? `Highlighted Net Label: ${netName}` : "Fail-Safe MUX Mode • K1 OFF (NC) = RC  |  K1 ON (NO) = Pi 5 / STM32";
+    }
+    netSelect.onchange = () => highlightNet(netSelect.value);
+    svg.querySelectorAll(".net-el").forEach(el => el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const net = (el.dataset.net || "").split(",")[0];
+      highlightNet(netSelect.value === net ? "" : net);
+    }));
+
+    function selectComponent(id) {
+      const c = COMPONENTS[id]; if (!c) return;
+      svg.querySelectorAll(".comp-group").forEach(g => g.classList.toggle("selected", g.dataset.id === id));
+      inspector.classList.remove("hidden-panel");
+      document.getElementById("btn-inspector").classList.add("active");
+      statusLeft.textContent = `Selected: ${c.designator} — ${c.name}`;
+      inspectorBody.innerHTML = `
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-mono font-bold text-sm" style="color:var(--designator);">${c.designator}</span>
+            <span class="px-1.5 py-0.5 rounded text-[10px]" style="border:1px solid var(--panel-border);">${c.value}</span>
+          </div>
+          <div class="font-semibold text-[13px]">${c.name}</div>
+          <div class="p-2 rounded border text-[11px] leading-relaxed" style="border-color:var(--panel-border);">${c.notes}</div>
+          <div>
+            <div class="font-semibold mb-1 text-[11px]" style="color:var(--text-muted);">NET LABELS / PINS</div>
+            <ul class="space-y-1 font-mono text-[10.5px]">${c.pins.map(p => `<li class="px-1.5 py-1 rounded" style="background:var(--toolbar-bg);">${p}</li>`).join("")}</ul>
+          </div>
+          <div class="pt-1 border-t text-[10.5px]" style="border-color:var(--panel-border); color:var(--text-muted);"><b>Source:</b> <span class="font-mono">${c.source}</span></div>
+          <button class="tool-btn w-full" onclick="renderBom()">← Quay lại danh mục BOM</button>
+        </div>
+      `;
+    }
+
+    function renderBom() {
+      svg.querySelectorAll(".comp-group").forEach(g => g.classList.remove("selected"));
+      const items = Object.values(COMPONENTS).map(c =>
+        `<button class="w-full text-left px-2 py-1 rounded flex justify-between gap-2 hover:opacity-85" style="background:var(--toolbar-bg); border:1px solid var(--panel-border);" onclick="selectComponent('${c.designator}')">
+          <span class="font-mono font-bold" style="color:var(--designator);">${c.designator}</span>
+          <span class="truncate" style="flex:1;">${c.name}</span>
+        </button>`
+      ).join("");
+      inspectorBody.innerHTML = `
+        <div class="space-y-2.5">
+          <div class="p-2 rounded border text-[11px]" style="border-color:var(--info-border); background:var(--info-bg); color:var(--info-text); line-height:1.45;">
+            <b>Fail-Safe MUX:</b> Relay <b>K1</b> (PD0..PD3 → RELAY_CH1..RELAY_CH4 → IN1..IN4) chuyển mạch trực tiếp 4 dây công suất động cơ RS-390 giữa <b>RC1 (NC1..4)</b> và <b>BTS7960 U4/U5 (NO1..4)</b>, phối hợp chân khóa cứng <b>PE7 (BTS_EN)</b>.
+          </div>
+          <div class="space-y-1 text-[11px]">${items}</div>
+        </div>
+      `;
+    }
+
+    svg.querySelectorAll(".comp-group").forEach(g => g.addEventListener("click", (e) => {
+      e.stopPropagation(); selectComponent(g.dataset.id);
+    }));
+
+    renderBom();
+    applyTransform();
+  </script>
+</body>
+
+</html>

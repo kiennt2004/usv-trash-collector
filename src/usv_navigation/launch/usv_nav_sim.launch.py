@@ -23,6 +23,7 @@ def generate_launch_description() -> LaunchDescription:
 
     headless = LaunchConfiguration('headless')
     software_gl = LaunchConfiguration('software_gl')
+    world = LaunchConfiguration('world')
     rviz = LaunchConfiguration('rviz')
     enable_mission = LaunchConfiguration('enable_mission')
     controller_mode = LaunchConfiguration('controller_mode')
@@ -47,6 +48,11 @@ def generate_launch_description() -> LaunchDescription:
             'headless',
             default_value='false',
             description='Run Gazebo Harmonic without GUI (-s).',
+        ),
+        DeclareLaunchArgument(
+            'world',
+            default_value='',
+            description='Optional override path to Gazebo Harmonic SDF world file.',
         ),
         DeclareLaunchArgument(
             'software_gl',
@@ -98,6 +104,7 @@ def generate_launch_description() -> LaunchDescription:
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(canal_sim_launch),
             launch_arguments={
+                'world': world,
                 'headless': headless,
                 'software_gl': software_gl,
                 'use_sim_time': use_sim_time,
@@ -147,13 +154,16 @@ def generate_launch_description() -> LaunchDescription:
             executable='camera_pan_bridge',
             name='camera_pan_bridge',
             output='screen',
-            parameters=[{
-                'use_sim_time': use_sim_time,
-                'external_mount_driver': False,
-                'publish_camera_tf': True,
-                'force_dry_run': True,
-                'enable_standalone_sweep': False,
-            }],
+            parameters=[
+                params_file,
+                {
+                    'use_sim_time': use_sim_time,
+                    'external_mount_driver': False,
+                    'publish_camera_tf': True,
+                    'force_dry_run': True,
+                    'enable_standalone_sweep': False,
+                },
+            ],
             condition=IfCondition(use_camera_bridge),
         ),
 
@@ -182,6 +192,7 @@ def generate_launch_description() -> LaunchDescription:
             name='guidance_node',
             output='screen',
             parameters=[
+                params_file,
                 {
                     'use_sim_time': use_sim_time,
                     'enabled': True,
@@ -196,10 +207,13 @@ def generate_launch_description() -> LaunchDescription:
             executable='reverse_gate',
             name='reverse_gate',
             output='screen',
-            parameters=[{
-                'use_sim_time': use_sim_time,
-                'auto_on_start': True,
-            }],
+            parameters=[
+                params_file,
+                {
+                    'use_sim_time': use_sim_time,
+                    'auto_on_start': True,
+                },
+            ],
         ),
         Node(
             package='nav2_planner',
@@ -259,7 +273,7 @@ def generate_launch_description() -> LaunchDescription:
             executable='mission_manager',
             name='mission_manager',
             output='screen',
-            parameters=[{'use_sim_time': use_sim_time, 'auto_on_start': True}],
+            parameters=[params_file, {'use_sim_time': use_sim_time, 'auto_on_start': True}],
             condition=IfCondition(enable_mission),
         ),
 

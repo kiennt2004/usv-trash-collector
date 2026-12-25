@@ -66,7 +66,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument('stm32_baud', default_value='921600'),
         DeclareLaunchArgument('force_dry_run', default_value='false'),
         DeclareLaunchArgument('enable_ekf', default_value='true'),
-        DeclareLaunchArgument('enable_gps', default_value='false'),
+        DeclareLaunchArgument('enable_gps', default_value='true'),
         DeclareLaunchArgument('enable_nav2', default_value='true'),
         DeclareLaunchArgument('enable_mission', default_value='true'),
         DeclareLaunchArgument('enable_camera_bridge', default_value='true'),
@@ -78,7 +78,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument('ekf_params_file', default_value=default_ekf),
         DeclareLaunchArgument('params_file', default_value=default_nav2),
 
-        # 1. Cầu nối MAVLink 2 xuống STM32F407VET6 (Motor BTS7960 + IMU/La bàn + Relay + Servo)
+        # 1. Cầu nối MAVLink 2 xuống STM32F407G-DISC1 (Motor BTS7960 + IMU/La bàn + Relay + Servo)
         Node(
             package='usv_navigation',
             executable='stm32_mavlink_bridge',
@@ -133,7 +133,7 @@ def generate_launch_description() -> LaunchDescription:
             executable='camera_pan_bridge',
             name='camera_pan_bridge',
             output='screen',
-            parameters=[{'use_sim_time': False}],
+            parameters=[params_file, {'use_sim_time': False}],
             condition=IfCondition(enable_camera_bridge),
         ),
 
@@ -161,12 +161,15 @@ def generate_launch_description() -> LaunchDescription:
             executable='guidance_node',
             name='guidance_node',
             output='screen',
-            parameters=[{
-                'use_sim_time': False,
-                'enabled': True,
-                'auto_on_start': False,
-                'cmd_vel_topic': '/cmd_vel_nav',
-            }],
+            parameters=[
+                params_file,
+                {
+                    'use_sim_time': False,
+                    'enabled': True,
+                    'auto_on_start': False,
+                    'cmd_vel_topic': '/cmd_vel_nav',
+                },
+            ],
             condition=IfCondition(use_ilos),
         ),
         Node(
@@ -174,7 +177,7 @@ def generate_launch_description() -> LaunchDescription:
             executable='reverse_gate',
             name='reverse_gate',
             output='screen',
-            parameters=[{'use_sim_time': False, 'auto_on_start': False}],
+            parameters=[params_file, {'use_sim_time': False, 'auto_on_start': False}],
         ),
         Node(
             package='nav2_planner',
@@ -232,7 +235,7 @@ def generate_launch_description() -> LaunchDescription:
             executable='mission_manager',
             name='mission_manager',
             output='screen',
-            parameters=[{'use_sim_time': False, 'auto_on_start': False}],
+            parameters=[params_file, {'use_sim_time': False, 'auto_on_start': False}],
             condition=IfCondition(enable_mission),
         ),
     ])

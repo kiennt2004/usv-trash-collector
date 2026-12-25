@@ -36,6 +36,11 @@ def generate_launch_description() -> LaunchDescription:
     force_dry_run = LaunchConfiguration('force_dry_run')
     enable_ekf = LaunchConfiguration('enable_ekf')
     enable_gps = LaunchConfiguration('enable_gps')
+    gps_port = LaunchConfiguration('gps_port')
+    gps_baud = LaunchConfiguration('gps_baud')
+    gps_dry_run = LaunchConfiguration('gps_dry_run')
+    enable_gps_map = LaunchConfiguration('enable_gps_map')
+    gps_map_port = LaunchConfiguration('gps_map_port')
     enable_nav2 = LaunchConfiguration('enable_nav2')
     enable_mission = LaunchConfiguration('enable_mission')
     enable_camera_bridge = LaunchConfiguration('enable_camera_bridge')
@@ -67,6 +72,11 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument('force_dry_run', default_value='false'),
         DeclareLaunchArgument('enable_ekf', default_value='true'),
         DeclareLaunchArgument('enable_gps', default_value='true'),
+        DeclareLaunchArgument('gps_port', default_value='auto'),
+        DeclareLaunchArgument('gps_baud', default_value='9600'),
+        DeclareLaunchArgument('gps_dry_run', default_value='false'),
+        DeclareLaunchArgument('enable_gps_map', default_value='false'),
+        DeclareLaunchArgument('gps_map_port', default_value='8088'),
         DeclareLaunchArgument('enable_nav2', default_value='true'),
         DeclareLaunchArgument('enable_mission', default_value='true'),
         DeclareLaunchArgument('enable_camera_bridge', default_value='true'),
@@ -112,6 +122,26 @@ def generate_launch_description() -> LaunchDescription:
             parameters=[ekf_params_file],
             remappings=[('odometry/filtered', '/odom')],
             condition=IfCondition(enable_ekf),
+        ),
+        Node(
+            package='usv_navigation',
+            executable='gps_nmea_node',
+            name='gps_nmea_node',
+            output='screen',
+            parameters=[{
+                'port': gps_port,
+                'baud': gps_baud,
+                'force_dry_run': gps_dry_run,
+            }],
+            condition=IfCondition(enable_gps),
+        ),
+        Node(
+            package='usv_navigation',
+            executable='gps_web_map',
+            name='gps_web_map',
+            output='screen',
+            parameters=[{'port': gps_map_port}],
+            condition=IfCondition(enable_gps_map),
         ),
         Node(
             package='robot_localization',

@@ -40,6 +40,8 @@ setup(
             'camera_pan_bridge = usv_navigation.camera_pan_bridge_node:main',
             'guidance_node = usv_navigation.guidance_node:main',
             'reverse_gate = usv_navigation.reverse_gate:main',
+            'gps_nmea_node = usv_navigation.gps_nmea_node:main',
+            'gps_web_map = usv_navigation.gps_web_map_node:main',
         ],
     },
 )

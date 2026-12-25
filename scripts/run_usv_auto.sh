@@ -39,6 +39,8 @@ BAG_TOPICS_CORE=(
   /usv/person_alert
   /usv/shore_emergency
   /usv/coverage_grid
+  /gps/fix
+  /gps/status
 )
 
 BAG_TOPICS_EXTRA=(
@@ -474,11 +476,13 @@ class StatusHUD(Node):
     self.person = False
     self.shore = False
     self.cov = None
+    self.gps = None
 
     tl_qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
     self.create_subscription(String, "/usv/mission_state", lambda m: setattr(self, "mstate", m.data), 10)
     self.create_subscription(String, "/usv/guidance_mode", lambda m: setattr(self, "gmode", m.data), 10)
     self.create_subscription(String, "/usv/stm32/bridge_status", self._on_bridge, 10)
+    self.create_subscription(String, "/gps/status", self._on_gps, 10)
     self.create_subscription(Odometry, "/odom", self._on_odom, 10)
     self.create_subscription(Twist, "/cmd_vel", lambda m: setattr(self, "cmd", (m.linear.x, m.angular.z)), 10)
     self.create_subscription(MountPoseState, "/usv/camera_mount_state", lambda m: setattr(self, "mount", m), 10)
@@ -492,6 +496,12 @@ class StatusHUD(Node):
       self.bridge = json.loads(msg.data)
     except Exception:
       self.bridge = {"raw": msg.data}
+
+  def _on_gps(self, msg: String):
+    try:
+      self.gps = json.loads(msg.data)
+    except Exception:
+      self.gps = None
 
   def _on_odom(self, msg: Odometry):
     p = msg.pose.pose.position
@@ -533,12 +543,19 @@ class StatusHUD(Node):
       if self.cov else "Chưa nhận /usv/coverage_grid"
     )
     rev_s = "BLOCKED (Khóa lùi)" if self.rev_blocked else ("CLEAR (Cho phép)" if self.rev_blocked is False else "---")
+    if self.gps:
+      g_tag = ("DRY-RUN " if self.gps.get("dry_run") else "") + str(self.gps.get("fix_type", "NO_FIX"))
+      g_ll = f"{self.gps['lat']:.6f}, {self.gps['lon']:.6f}" if self.gps.get("lat") is not None else "---"
+      gps_s = f"{g_tag} | sats={self.gps.get('sats', 0)} hdop={self.gps.get('hdop', '---')} | ({g_ll})"
+    else:
+      gps_s = "Chưa bật (thêm --gps khi chạy real)"
     lines = [
       "============================================================================",
       f" USV TELEMETRY HUD | DOMAIN={dom} ({disc}) | Active Nodes={len(nodes)} | {time.strftime('%H:%M:%S')}",
       "============================================================================",
       f" [Nhiệm vụ]  FSM State : {self.mstate:<28s} | Guidance : {self.gmode}",
       f" [STM32]     Bridge    : {br_s}",
+      f" [GPS]       NEO-M8/10 : {gps_s}",
       f" [Định vị]   Pose/Odom : {pose_s}",
       f" [Lệnh lái]  /cmd_vel  : vx={self.cmd[0]:+6.3f} m/s | wz={self.cmd[1]:+6.3f} rad/s",
       f" [Cổ xoay]   Camera/IMU: {mount_s}",
@@ -577,6 +594,41 @@ def main():
 if __name__ == "__main__":
   main()
 PYEOF
+}
+
+cmd_map() {
+  local dom=""
+  local gport="auto"
+  local gbaud="9600"
+  local gdry="false"
+  local wport="8088"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --dry-run)    gdry="true"; shift ;;
+      --gps-port)   gport="${2:-auto}"; shift 2 ;;
+      --gps-port=*) gport="${1#*=}"; shift ;;
+      --gps-baud)   gbaud="${2:-9600}"; shift 2 ;;
+      --gps-baud=*) gbaud="${1#*=}"; shift ;;
+      --web-port)   wport="${2:-8088}"; shift 2 ;;
+      --web-port=*) wport="${1#*=}"; shift ;;
+      --domain)     dom="${2:-}"; shift 2 ;;
+      --domain=*)   dom="${1#*=}"; shift ;;
+      *) echo "[LỖI] Tham số map không hợp lệ: $1"; exit 1 ;;
+    esac
+  done
+
+  source_ros
+  setup_dds_env "0" "${dom}" "false"
+  local ip
+  ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
+  echo "[GPS MAP] Mở trình duyệt tại: http://${ip:-localhost}:${wport} (hoặc http://localhost:${wport})"
+  echo "[GPS MAP] Nhấn Ctrl+C để dừng."
+  local nmea_pid=""
+  trap '[[ -n "${nmea_pid}" ]] && kill -TERM "${nmea_pid}" 2>/dev/null || true' INT TERM EXIT
+  ros2 run usv_navigation gps_nmea_node --ros-args \
+    -p "port:=${gport}" -p "baud:=${gbaud}" -p "force_dry_run:=${gdry}" &
+  nmea_pid=$!
+  ros2 run usv_navigation gps_web_map --ros-args -p "port:=${wport}"
 }
 
 cmd_rviz() {
@@ -869,6 +921,10 @@ cmd_real() {
   local with_ai="true"
   local ai_source="picam"
   local gps="false"
+  local gps_port="auto"
+  local gps_baud="9600"
+  local gps_dry="false"
+  local gps_map="false"
   local auto_arm="false"
   local mode="ilos_mrpp"
   local port="${STM32_PORT}"
@@ -894,7 +950,13 @@ cmd_real() {
       --no-ai)        with_ai="false"; shift ;;
       --ai-source)    ai_source="${2:-}"; shift 2 ;;
       --ai-source=*)  ai_source="${1#*=}"; shift ;;
-      --gps)          gps="true"; shift ;;
+      --gps)          gps="true"; gps_map="true"; shift ;;
+      --gps-port)     gps="true"; gps_port="${2:-auto}"; shift 2 ;;
+      --gps-port=*)   gps="true"; gps_port="${1#*=}"; shift ;;
+      --gps-baud)     gps_baud="${2:-9600}"; shift 2 ;;
+      --gps-baud=*)   gps_baud="${1#*=}"; shift ;;
+      --gps-dry-run)  gps="true"; gps_dry="true"; gps_map="true"; shift ;;
+      --map)          gps_map="true"; shift ;;
       --arm)          auto_arm="true"; shift ;;
       --port)         port="${2:-}"; shift 2 ;;
       --port=*)       port="${1#*=}"; shift ;;
@@ -1035,12 +1097,21 @@ cmd_real() {
     _USV_WD_PID=$!
   fi
 
-  echo "[USV] DOMAIN=${ROS_DOMAIN_ID} | Khởi động stack điều hướng (${mode}, port=${port}@${baud}, dry_run=${dry_run}, gps=${gps})..."
+  echo "[USV] DOMAIN=${ROS_DOMAIN_ID} | Khởi động stack điều hướng (${mode}, port=${port}@${baud}, dry_run=${dry_run}, gps=${gps}, map=${gps_map})..."
+  if [[ "${gps_map}" == "true" ]]; then
+    local my_ip
+    my_ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
+    echo "[GPS MAP] Xem bản đồ GPS trực quan tại: http://${my_ip:-localhost}:8088"
+  fi
   ros2 launch usv_navigation usv_stm32_real.launch.py \
     "stm32_port:=${port}" \
     "stm32_baud:=${baud}" \
     "force_dry_run:=${dry_run}" \
     "enable_gps:=${gps}" \
+    "gps_port:=${gps_port}" \
+    "gps_baud:=${gps_baud}" \
+    "gps_dry_run:=${gps_dry}" \
+    "enable_gps_map:=${gps_map}" \
     "controller_mode:=${mode}" \
     "params_file:=${tmp_yaml}" &
   _USV_NAV_PID=$!
@@ -1080,6 +1151,7 @@ print_help() {
   ./scripts/run_usv_auto.sh stop                Dừng tự hành, DISARM & nhả K1 về RC
   ./scripts/run_usv_auto.sh status [--watch]    Bảng HUD giám sát trực tiếp trên SSH
   ./scripts/run_usv_auto.sh rviz   [--sim]      Mở trạm mặt đất RViz2 trên Laptop
+  ./scripts/run_usv_auto.sh map    [--dry-run]  Mở bản đồ web GPS trực quan (:8088)
   ./scripts/run_usv_auto.sh attach              Vào lại màn hình tmux sau khi rớt SSH
   ./scripts/run_usv_auto.sh clean               Dọn sạch mọi tiến trình treo (Gazebo/ROS)
 
@@ -1107,7 +1179,7 @@ print_help() {
   --rtf <hệ_số>               Tốc độ thời gian thực Gazebo cho sim (vd: --rtf 1.0, 2.0, 4.0)
   --ai-source <picam|usb|mp4> Nguồn hình cho usv_ai_node.py (mặc định: picam)
   --port <dev> --baud <bps>   Cổng UART STM32 (mặc định: /dev/ttyAMA0 @ 921600)
-  --dry-run | --no-ai | --gps | --arm | headless | mppi | ilos_mrpp
+  --dry-run | --no-ai | --gps | --gps-port <dev> | --gps-baud <bps> | --gps-dry-run | --map | --arm
 ================================================================================
 EOF
 }
@@ -1217,6 +1289,7 @@ case "${ACTION}" in
   rc)     cmd_rc "$@" ;;
   status) cmd_status "$@" ;;
   rviz)   cmd_rviz "$@" ;;
+  map)    cmd_map "$@" ;;
   attach) cmd_attach ;;
   clean)  cmd_clean ;;
   help|--help|-h) print_help ;;

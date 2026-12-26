@@ -42,7 +42,7 @@ ekf_filter_node:
                     false, false, false]
     twist0_queue_size: 10
 
-    # 3. Tọa độ mét cục bộ từ GPS NEO-M8N/M10 qua navsat_transform_node (Giai đoạn 4)
+    # 3. Tọa độ mét cục bộ từ GPS gốc của thuyền (J25T4B + UART qua USB-TTL) qua navsat_transform_node (Giai đoạn 4)
     odom0: /odometry/gps
     odom0_config: [true,  true,  false,
                    false, false, false,

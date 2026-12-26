@@ -168,8 +168,8 @@
             <option value="RELAY_CH4">RELAY_CH4 (PD3 → IN4)</option>
             <option value="USART2_TX">USART2_TX (PA2)</option>
             <option value="USART2_RX">USART2_RX (PA3)</option>
-            <option value="GPS_TX">GPS_TX (NEO-M8N/M10 → Pi 5)</option>
-            <option value="GPS_RX">GPS_RX (Pi 5 → NEO-M8N/M10)</option>
+            <option value="GPS_TX">GPS_TX (GPS gốc thuyền → USB-TTL → Pi 5)</option>
+            <option value="GPS_RX">GPS_RX (Pi 5 → USB-TTL → GPS gốc thuyền)</option>
             <option value="I2C2_SCL">I2C2_SCL (PB10)</option>
             <option value="I2C2_SDA">I2C2_SDA (PB11)</option>
             <option value="TIM3_CH3">TIM3_CH3 (PB0)</option>
@@ -642,13 +642,13 @@
               <text x="78" y="64" fill="var(--pin-text)" font-size="9" text-anchor="middle">FPC 500mm → Pi 5</text>
             </g>
 
-            <!-- GPS1: u-blox NEO-M8N / M10 -->
+            <!-- GPS1: GPS gốc thuyền thả mồi (J25T4B + UART) -->
             <g class="comp-group" data-id="GPS1" transform="translate(684,828)">
               <text x="0" y="-5" fill="var(--designator)" font-size="11" font-weight="700">GPS1</text>
               <rect class="comp-body" x="0" y="0" width="235" height="74" fill="var(--ic-fill)" stroke="var(--ic-stroke)" stroke-width="1.8" />
-              <text x="108" y="23" fill="var(--pin-text)" font-size="11.5" font-weight="700" text-anchor="middle">u-blox NEO-M8N / M10</text>
-              <text x="108" y="40" fill="var(--comment)" font-size="9.5" text-anchor="middle">NMEA / UBX • /gps/fix</text>
-              <text x="108" y="56" fill="var(--text-muted)" font-size="8.8" text-anchor="middle">enable_gps (navsat_transform)</text>
+              <text x="108" y="23" fill="var(--pin-text)" font-size="11.5" font-weight="700" text-anchor="middle">GPS gốc thuyền (J25T4B)</text>
+              <text x="108" y="40" fill="var(--comment)" font-size="9.5" text-anchor="middle">NMEA 0183 • USB-TTL → Pi 5</text>
+              <text x="108" y="56" fill="var(--text-muted)" font-size="8.8" text-anchor="middle">4 chân giữa • bỏ trống SDA/SCL</text>
               <text x="8" y="26" fill="var(--wire-pwr)" font-size="9" font-weight="700">VCC</text>
               <text x="8" y="52" fill="var(--wire-gnd)" font-size="9" font-weight="700">GND</text>
               <text x="227" y="26" fill="var(--pin-text)" font-size="9" text-anchor="end">TX</text>
@@ -853,7 +853,7 @@
       U2: { designator: "U2", name: "STM32F407G-DISC1 (STM32F407VGT6)", value: "168 MHz • LQFP100", source: "usv_stm32_fw.ioc + usv_app.c", notes: "Kit Discovery STM32F407G-DISC1 chạy FreeRTOS 3 tác vụ. Xuất TIM1_CH1..4 + khóa cứng BTS_EN (PE7) tới U4/U5; điều khiển K1 IN1..IN4 qua PD0..PD3 (RELAY_CH1..RELAY_CH4) theo MAV_CMD_DO_SET_RELAY; USART2 921600 bps nối tiếp 2 trở 470Ω bảo vệ; ATTITUDE 50 Hz; Watchdog 300 ms.", pins: ["PE9/PE11 → TIM1_CH1/CH2 (U4 RPWM/LPWM)", "PE13/PE14 → TIM1_CH3/CH4 (U5 RPWM/LPWM)", "PE7 → BTS_EN (U4/U5 R_EN + L_EN)", "PD0..PD3 → RELAY_CH1..RELAY_CH4 (K1 IN1..IN4)", "PA2/PA3 ↔ USART2 qua 2×470Ω (Pi 5)", "PB10/PB11 ↔ I2C2 (GY-85)", "PB0/PB1 → TIM3_CH3/CH4 (50 Hz, ±85°)"] },
       U1: { designator: "U1", name: "Raspberry Pi 5", value: "ROS 2 Jazzy + AI Host", source: "usv_stm32_real.launch.py", notes: "Chạy song song ngăn xếp ROS 2 Jazzy (GNC) và node Camera AI; giao tiếp MAVLink 2 với STM32 qua /dev/ttyAMA0 @ 921600 bps (nối tiếp 2 trở 470Ω).", pins: ["GPIO14 TX → 470Ω → USART2_RX (PA3)", "GPIO15 RX ← 470Ω ← USART2_TX (PA2)", "USB/UART ↔ GPS_TX / GPS_RX (dự phòng GĐ2)", "CAM0 ↔ CSI_FPC_500MM"] },
       U3: { designator: "U3", name: "GY-85 (9-DOF IMU)", value: "I2C2 Fast Mode 400kHz", source: "usv_gy85.c + usv_ahrs.c", notes: "ATTITUDE 50 Hz, SCALED_IMU 10 Hz, SERVO_OUTPUT_RAW 5 Hz, HEARTBEAT/SYS_STATUS 1 Hz. Hỗ trợ tự nhận HMC5883L/QMC5883L, đổi dấu FLU→FRD (+1,-1,-1), bù nghiêng R_y·R_x và khôi phục bus i2c2_bus_recover().", pins: ["VCC → +3V3 (<100mA rail DISC1)", "SCL ↔ I2C2_SCL (PB10)", "SDA ↔ I2C2_SDA (PB11)"] },
-      GPS1: { designator: "GPS1", name: "u-blox NEO-M8N / M10", value: "GNSS • /gps/fix", source: "config/ekf_usv_stm32.yaml:45 + usv_stm32_real.launch.py", notes: "Kết nối thẳng lên Raspberry Pi 5 (USB-UART / UART phụ). Bật qua tham số enable_gps:=true để navsat_transform_node xuất /odometry/gps vào EKF.", pins: ["VCC → +5V1_SYS (module có LDO 3.3V)", "GND → GND", "TX → GPS_TX (Pi 5)", "RX ← GPS_RX (Pi 5)"] },
+      GPS1: { designator: "GPS1", name: "GPS gốc thuyền thả mồi (J25T4B + UART)", value: "NMEA 0183 • 9600/38400 bps", source: "config/ekf_usv_stm32.yaml:45 + usv_stm32_real.launch.py", notes: "Rút khỏi RC1, nối qua USB-TTL (CP2102/FT232RL) vào cổng USB 2.0 của Raspberry Pi 5. Bo 6 chân: D(SDA)|GND|RX|TX|VCC|C(SCL) — không có IC la bàn nên bỏ trống SDA/SCL. ĐO ÁP VCC trên RC1 trước khi cấp nguồn (nếu 3.3V tuyệt đối không cấp 5V). Tần số gốc thường 1 Hz.", pins: ["VCC → đo RC1 trước khi cấp (3.3V hoặc 5V)", "GND → GND (USB-TTL)", "TX → RX (USB-TTL → Pi 5)", "RX ← TX (USB-TTL ← Pi 5)", "D (SDA) / C (SCL) → bỏ trống"] },
       M1: { designator: "M1", name: "Motor RS-390 (Left)", value: "7.4V Brushed DC", source: "usv_motor_math.h", notes: "Nhận nguồn từ tiếp điểm chung K1 COM1/COM2 (tự chuyển giữa RC1 ở NC và U4 BTS7960 ở NO). Tháo chân vịt khi bench test.", pins: ["+ ← K1 COM1 (M1+)", "− ← K1 COM2 (M1−)"] },
       M2: { designator: "M2", name: "Motor RS-390 (Right)", value: "7.4V Brushed DC", source: "usv_motor_math.h", notes: "Nhận nguồn từ tiếp điểm chung K1 COM3/COM4 (tự chuyển giữa RC1 ở NC và U5 BTS7960 ở NO). Tháo chân vịt khi bench test.", pins: ["+ ← K1 COM3 (M2+)", "− ← K1 COM4 (M2−)"] },
       SV1: { designator: "SV1", name: "Servo GH-S37D (Pan)", value: "PB0 / TIM3_CH3", source: "usv_config.h + usv_actuators.c", notes: "Nguồn 4.70–4.80V từ U7. Dải xung 556–2444 µs tương ứng ±85°, giới hạn tốc độ slew 20 µs/20 ms (90°/s) bảo vệ cáp FFC 500 mm.", pins: ["VCC → +4V7_SERVO", "GND → GND", "SIG ← TIM3_CH3 (PB0)"] },

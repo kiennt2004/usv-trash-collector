@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Node đọc dữ liệu GPS u-blox NEO-M8N / M10 qua giao thức NMEA 0183 (thuần Python, ZERO numpy).
+Node đọc dữ liệu GPS gốc của thuyền (J25T4B + GPS UART qua USB-TTL CP2102/FT232RL) theo giao thức NMEA 0183 (thuần Python, ZERO numpy).
 
 Hỗ trợ:
   - Tự dò cổng USB/UART (`/dev/ttyUSB*`, `/dev/ttyACM*`) hoặc chỉ định rõ (`gps_port`, `gps_baud`).
@@ -9,7 +9,7 @@ Hỗ trợ:
     để `navsat_transform_node` + `ekf_filter_node` hợp nhất chính xác.
   - Xuất `/gps/status` (`std_msgs/String` JSON) cho bảng HUD `usv status` & bản đồ web.
   - Xuất `/gps/track` (`nav_msgs/Path` trên frame `map`) để hiển thị vệt di chuyển trên RViz2.
-  - Chế độ `force_dry_run:=true` giả lập quỹ đạo GPS thử nghiệm khi chưa cắm module NEO-M8N/M10.
+  - Chế độ `force_dry_run:=true` giả lập quỹ đạo GPS thử nghiệm khi chưa cắm module GPS.
 """
 
 from __future__ import annotations
@@ -291,7 +291,7 @@ def dry_run_gps_point(
 
 
 class GpsNmeaNode(Node):  # type: ignore[misc]
-    """ROS 2 Node đọc GPS NMEA từ u-blox NEO-M8N/M10 và xuất `/gps/fix`, `/gps/status`, `/gps/track`."""
+    """ROS 2 Node đọc GPS NMEA từ GPS gốc của thuyền (USB-TTL) và xuất `/gps/fix`, `/gps/status`, `/gps/track`."""
 
     def __init__(self) -> None:
         super().__init__("gps_nmea_node")

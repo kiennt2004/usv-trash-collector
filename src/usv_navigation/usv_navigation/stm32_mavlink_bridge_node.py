@@ -41,7 +41,7 @@ try:
     from rclpy.node import Node
     from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
     from geometry_msgs.msg import TransformStamped, Twist, TwistWithCovarianceStamped
-    from sensor_msgs.msg import Imu
+    from sensor_msgs.msg import Imu, NavSatFix, NavSatStatus
     from std_msgs.msg import Bool, Float32, String, UInt8
     from std_srvs.srv import SetBool
     from tf2_ros import TransformBroadcaster
@@ -55,6 +55,8 @@ except ImportError:  # pragma: no cover
     Twist = None  # type: ignore[assignment]
     TwistWithCovarianceStamped = None  # type: ignore[assignment]
     Imu = None  # type: ignore[assignment]
+    NavSatFix = None  # type: ignore[assignment]
+    NavSatStatus = None  # type: ignore[assignment]
     Bool = None  # type: ignore[assignment]
     Float32 = None  # type: ignore[assignment]
     String = None  # type: ignore[assignment]
@@ -406,6 +408,8 @@ class Stm32MavlinkBridgeNode(Node):  # type: ignore[misc]
                 self.dry_run = True
 
         self.imu_pub = self.create_publisher(Imu, "/usv/imu/data", 20)
+        self.gps_fix_pub = self.create_publisher(NavSatFix, "/gps/fix", 10)
+        self.gps_status_pub = self.create_publisher(String, "/gps/status", 10)
         self.mount_pub = self.create_publisher(MountPoseState, "/usv/camera_mount_state", 20)
         self.vel_est_pub = self.create_publisher(
             TwistWithCovarianceStamped, "/usv/stm32/vel_est", 20
@@ -578,11 +582,15 @@ class Stm32MavlinkBridgeNode(Node):  # type: ignore[misc]
         now_m = time.monotonic()
         while True:
             try:
-                msg = self.master.recv_match(type="ATTITUDE", blocking=False)
+                msg = self.master.recv_match(type=["ATTITUDE", "GPS_RAW_INT"], blocking=False)
             except Exception:  # noqa: BLE001
                 break
             if msg is None:
                 break
+            mtype = msg.get_type()
+            if mtype == "GPS_RAW_INT":
+                self._handle_gps_raw_int(msg)
+                continue
             sample = self.core.decode_attitude(
                 msg.roll, msg.pitch, msg.yaw,
                 msg.rollspeed, msg.pitchspeed, msg.yawspeed,
@@ -610,6 +618,61 @@ class Stm32MavlinkBridgeNode(Node):  # type: ignore[misc]
             ]
             imu.linear_acceleration_covariance[0] = -1.0
             self.imu_pub.publish(imu)
+
+    def _handle_gps_raw_int(self, msg: Any) -> None:
+        """Giải mã `GPS_RAW_INT` từ STM32 (USART3) -> xuất `/gps/fix` và `/gps/status`."""
+        fix_type = int(getattr(msg, "fix_type", 0))
+        lat = float(getattr(msg, "lat", 0)) * 1e-7
+        lon = float(getattr(msg, "lon", 0)) * 1e-7
+        alt_m = float(getattr(msg, "alt", 0)) * 1e-3
+        eph_raw = int(getattr(msg, "eph", 65535))
+        vel_raw = int(getattr(msg, "vel", 65535))
+        cog_raw = int(getattr(msg, "cog", 65535))
+        sats = int(getattr(msg, "satellites_visible", 0))
+
+        hdop = (eph_raw / 100.0) if (0 < eph_raw < 65500) else 99.9
+        speed_mps = (vel_raw / 100.0) if (0 <= vel_raw < 65500) else 0.0
+        course_deg = (cog_raw / 100.0) if (0 <= cog_raw <= 36000) else 0.0
+        fix_ok = (fix_type >= 2) and math.isfinite(lat) and math.isfinite(lon)
+
+        fix_msg = NavSatFix()
+        fix_msg.header.stamp = self.get_clock().now().to_msg()
+        fix_msg.header.frame_id = "gps_link"
+        fix_msg.status.service = NavSatStatus.SERVICE_GPS
+        if fix_ok:
+            fix_msg.status.status = NavSatStatus.STATUS_FIX
+            fix_msg.latitude = lat
+            fix_msg.longitude = lon
+            fix_msg.altitude = alt_m
+            var_xy = max(0.5, (hdop * 2.5) ** 2)
+            fix_msg.position_covariance = [
+                var_xy, 0.0, 0.0,
+                0.0, var_xy, 0.0,
+                0.0, 0.0, var_xy * 4.0,
+            ]
+            fix_msg.position_covariance_type = NavSatFix.COVARIANCE_TYPE_DIAGONAL_KNOWN
+        else:
+            fix_msg.status.status = NavSatStatus.STATUS_NO_FIX
+            fix_msg.latitude = 0.0
+            fix_msg.longitude = 0.0
+            fix_msg.altitude = 0.0
+            fix_msg.position_covariance_type = NavSatFix.COVARIANCE_TYPE_UNKNOWN
+        self.gps_fix_pub.publish(fix_msg)
+
+        status_dict = {
+            "fix_ok": fix_ok,
+            "fix_quality": 2 if fix_type >= 4 else (1 if fix_ok else 0),
+            "fix_mode": 3 if fix_type >= 3 else (2 if fix_type == 2 else 1),
+            "satellites": sats,
+            "hdop": round(hdop, 2),
+            "lat": round(lat, 7) if fix_ok else None,
+            "lon": round(lon, 7) if fix_ok else None,
+            "alt_m": round(alt_m, 2) if fix_ok else 0.0,
+            "speed_mps": round(speed_mps, 3),
+            "course_deg": round(course_deg, 1),
+            "source": "stm32_usart3",
+        }
+        self.gps_status_pub.publish(String(data=json.dumps(status_dict)))
 
     def _heartbeat_loop(self) -> None:
         if self.master is not None:

@@ -76,7 +76,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument('gps_port', default_value='auto'),
         DeclareLaunchArgument('gps_baud', default_value='9600'),
         DeclareLaunchArgument('gps_dry_run', default_value='false'),
-        DeclareLaunchArgument('enable_gps_map', default_value='false'),
+        DeclareLaunchArgument('enable_gps_map', default_value='true'),
         DeclareLaunchArgument('gps_map_port', default_value='8088'),
         DeclareLaunchArgument('enable_nav2', default_value='true'),
         DeclareLaunchArgument('enable_mission', default_value='true'),

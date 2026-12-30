@@ -44,6 +44,7 @@ def generate_launch_description() -> LaunchDescription:
     enable_nav2 = LaunchConfiguration('enable_nav2')
     enable_mission = LaunchConfiguration('enable_mission')
     enable_camera_bridge = LaunchConfiguration('enable_camera_bridge')
+    enable_trip_logger = LaunchConfiguration('enable_trip_logger')
     controller_mode = LaunchConfiguration('controller_mode')
     ekf_params_file = LaunchConfiguration('ekf_params_file')
     params_file = LaunchConfiguration('params_file')
@@ -80,6 +81,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument('enable_nav2', default_value='true'),
         DeclareLaunchArgument('enable_mission', default_value='true'),
         DeclareLaunchArgument('enable_camera_bridge', default_value='true'),
+        DeclareLaunchArgument('enable_trip_logger', default_value='true'),
         DeclareLaunchArgument(
             'controller_mode',
             default_value='ilos_mrpp',
@@ -285,5 +287,15 @@ def generate_launch_description() -> LaunchDescription:
             output='screen',
             parameters=[params_file, {'use_sim_time': False, 'auto_on_start': False}],
             condition=IfCondition(enable_mission),
+        ),
+
+        # 7. Trip Logger (ghi hành trình chạy thật vào ~/usv_logs/)
+        Node(
+            package='usv_navigation',
+            executable='trip_logger',
+            name='trip_logger',
+            output='screen',
+            parameters=[{'use_sim_time': False, 'trip_mode': 'real'}],
+            condition=IfCondition(enable_trip_logger),
         ),
     ])

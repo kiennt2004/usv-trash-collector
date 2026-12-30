@@ -42,6 +42,7 @@ setup(
             'reverse_gate = usv_navigation.reverse_gate:main',
             'gps_nmea_node = usv_navigation.gps_nmea_node:main',
             'gps_web_map = usv_navigation.gps_web_map_node:main',
+            'trip_logger = usv_navigation.trip_logger_node:main',
         ],
     },
 )

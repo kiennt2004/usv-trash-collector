@@ -28,6 +28,7 @@ def generate_launch_description() -> LaunchDescription:
     enable_mission = LaunchConfiguration('enable_mission')
     controller_mode = LaunchConfiguration('controller_mode')
     enable_camera_bridge = LaunchConfiguration('enable_camera_bridge')
+    enable_trip_logger = LaunchConfiguration('enable_trip_logger')
     use_sim_time = LaunchConfiguration('use_sim_time')
     params_file = LaunchConfiguration('params_file')
 
@@ -85,6 +86,11 @@ def generate_launch_description() -> LaunchDescription:
                 'Run camera_pan_bridge (servo dry-run + obstacle contours/shadow + rear gate) '
                 'exactly like the real boat; the sim camera then only renders env_state.'
             ),
+        ),
+        DeclareLaunchArgument(
+            'enable_trip_logger',
+            default_value='true',
+            description='Record USV trajectory to ~/usv_logs/trip_*.{csv,geojson,json}.',
         ),
         DeclareLaunchArgument(
             'use_sim_time',
@@ -275,6 +281,16 @@ def generate_launch_description() -> LaunchDescription:
             output='screen',
             parameters=[params_file, {'use_sim_time': use_sim_time, 'auto_on_start': True}],
             condition=IfCondition(enable_mission),
+        ),
+
+        # 5b. Trip Logger (ghi hành trình mô phỏng vào ~/usv_logs/)
+        Node(
+            package='usv_navigation',
+            executable='trip_logger',
+            name='trip_logger',
+            output='screen',
+            parameters=[{'use_sim_time': use_sim_time, 'trip_mode': 'sim'}],
+            condition=IfCondition(enable_trip_logger),
         ),
 
         # 6. RViz2 Visualization

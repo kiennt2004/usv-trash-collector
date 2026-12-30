@@ -1,0 +1,43 @@
+flowchart TB
+    subgraph PI5["Raspberry Pi 5 — Ubuntu 24.04 / ROS 2 Jazzy"]
+        CAM["Pi Cam 3 (IMX708)<br/>HFOV 66°, cam_z=0.163m"]
+        AI["AI Perception Node<br/>YOLO26n + DDRNet23s"]
+        BR["CameraPanBridgeNode<br/>cam_x=0.14m, Shadow 0.60m"]
+        EKF["EKF + navsat_transform<br/>/odom &amp; TF"]
+        MM["MissionManagerNode<br/>C* + 2-Tier IACO"]
+        NAV2["Nav2 Stack<br/>SmacHybrid + Costmap 2D"]
+        GUID["GuidanceLawCore<br/>ILOS / MRPP / VS"]
+        RG["ReverseGate<br/>T_fresh=18s, occ&lt;99"]
+        MB["Stm32MavlinkBridge<br/>MAVLink 2 (NED↔ENU)"]
+    end
+
+    subgraph MCU["STM32F407G-DISC1 — FreeRTOS 50 Hz"]
+        GY["GY-85 9-DOF IMU<br/>I2C2 100kHz (PB10/11)"]
+        GPS["u-blox NEO-M8N<br/>USART3 9600 (PD8/9)"]
+        CORE["STM32F407VGT6<br/>AHRS + Diff-Mix + WDG 300ms"]
+        DRV["2x BTS7960 (TIM1 16kHz)<br/>PE7 BTS_EN"]
+        K1["Relay K1 (PD0..3)<br/>NC=RC / NO=Auto"]
+        MOT["2x RS-390 Motors<br/>(2S 7.4V Battery)"]
+        SRV["Pan-Tilt Servo B0283<br/>TIM3 50Hz (±85°)"]
+    end
+
+    CAM --> AI
+    AI -->|"/usv/env_state"| BR
+    AI -->|"/usv/env_state"| MM
+    BR -->|"/camera_obstacles"| NAV2
+    BR -->|"/camera/pan_cmd_deg"| MB
+    EKF -->|"/odom"| BR
+    EKF -->|"/odom"| MM
+    EKF -->|"/odom"| GUID
+    MM --> NAV2
+    NAV2 -->|"/plan"| GUID
+    GUID -->|"/cmd_vel_nav"| RG
+    RG -->|"/cmd_vel"| MB
+    MB <-->|"USART2 921600 bps"| CORE
+    MB -->|"/usv/imu/data, /gps/fix"| EKF
+    MB -->|"/usv/camera_mount_state"| AI
+    GY --> CORE
+    GPS --> CORE
+    CORE --> DRV --> K1 --> MOT
+    CORE --> K1
+    CORE --> SRV

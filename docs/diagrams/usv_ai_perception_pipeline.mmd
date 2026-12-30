@@ -1,0 +1,23 @@
+flowchart TD
+    FRAME["Capture Frame (capture_stamp)<br/>Pi Cam 3 IMX708 • 640×480"] --> DET["YOLO26n (NCNN 640)<br/>Detect Trash / Person"]
+    FRAME --> SEG["DDRNet23s (ONNX 384×256)<br/>Binary Water Mask"]
+
+    DET --> PROJ["FLU Plane Projection (camera_link)<br/>Pitch + Roll Compensation"]
+    SEG --> EDGE["Shoreline Sampling (18 pts)<br/>CONTOUR_SHORE (closed=false)"]
+    SEG --> CHECK{"Bottom in Water<br/>&amp; No Invalid Flag?"}
+
+    PROJ --> CHECK
+    CHECK -- "COAST" --> DROP["Drop Predicted Track"]
+    CHECK -- "Invalid Flag" --> INV["range_valid = false<br/>PAN_MOVING / BBOX_CLIP<br/>ABOVE_HORIZON / OUT_OF_WATER"]
+    CHECK -- "Valid" --> SIZE{"size_valid &amp;<br/>width &gt; 0.18m?"}
+
+    SIZE -- Yes --> OBS["class_id = OBSTACLE"]
+    SIZE -- No --> TRASH["class_id = TRASH"]
+
+    OBS --> MSG["Publish /usv/env_state<br/>(EnvironmentState ≥10 Hz)"]
+    TRASH --> MSG
+    INV --> MSG
+    EDGE --> MSG
+
+    MSG --> REG["ActiveTrashRegistry (EMA α=0.35)<br/>&amp; TrashHeatmap (JSON)"]
+    MSG --> PC["CameraPanBridgeNode<br/>/camera_obstacles (PointCloud2)"]

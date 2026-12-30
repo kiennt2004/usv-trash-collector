@@ -1,0 +1,25 @@
+flowchart TD
+    START([Start]) --> INIT[Init ROS 2, EKF, STM32]
+    INIT --> SENSE[Read Camera AI + IMU + GPS]
+    SENSE --> SAFE{person_alert or<br/>FAULT or E-STOP?}
+
+    SAFE -- Yes --> STOP[Stop Motors &amp; Hold] --> SENSE
+    SAFE -- No --> TRASH{Trash Detected?}
+
+    TRASH -- Yes --> S2[Stage 2: IACO Collect<br/>Lock Pan 0°]
+    S2 --> VS[Guidance: ILOS / Visual Servo]
+    VS --> CAPTURED{Captured?}
+    CAPTURED -- No --> SENSE
+    CAPTURED -- Yes --> SCAN[360° Verify Scan] --> SENSE
+
+    TRASH -- No --> P1DONE{Phase 1<br/>C* Done?}
+    P1DONE -- No --> CSTAR[Phase 1: C* Coverage]
+    P1DONE -- Yes --> IACO1[Phase 2: IACO Hotspot Patrol]
+
+    CSTAR --> PLAN[Nav2 SmacPlannerHybrid]
+    IACO1 --> PLAN
+    PLAN --> GUID[Guidance: ILOS / MRPP]
+    GUID --> RGATE{ReverseGate<br/>Clear?}
+    RGATE -- Yes --> ACT[MAVLink → STM32 → Motors]
+    RGATE -- No --> STOP
+    ACT --> SENSE

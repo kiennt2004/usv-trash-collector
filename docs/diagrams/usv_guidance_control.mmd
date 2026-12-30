@@ -1,0 +1,20 @@
+flowchart TD
+    IN["/plan + /odom + /usv/env_state"] --> SAFE{"person_alert or<br/>E-STOP or FAULT?"}
+    SAFE -- Yes --> ZERO["/cmd_vel = 0"]
+    SAFE -- No --> MODE{"Active Mode?"}
+
+    MODE -- "Trash Lock (Near)" --> VS["Co-axial Visual Servoing<br/>Lock Pan 0°, Steer norm_x_error"]
+    MODE -- "Reverse Segment" --> MRPP["Reverse MRPP<br/>Heading-Reverse Path Tracking"]
+    MODE -- "Forward Segment" --> ILOS["Forward ILOS<br/>Integral Drift Compensation"]
+
+    VS --> BRAKE["Bow Shore Brake<br/>Clamp Forward v_x Near Bank"]
+    MRPP --> BRAKE
+    ILOS --> BRAKE
+
+    BRAKE --> SLEW["Velocity Slew Limit<br/>Publish /cmd_vel_nav"]
+    SLEW --> RG{"ReverseGate<br/>v_x &lt; 0?"}
+    RG -- No --> OUT["Pass to /cmd_vel"]
+    RG -- Yes --> CHK{"Rear Fresh (≤18s)<br/>and occ &lt; 99?"}
+    CHK -- Yes --> OUT
+    CHK -- No --> CLAMP["Clamp v_x = 0 (Keep w_z)"] --> OUT
+    OUT --> MCU["STM32 Diff-Mix → BTS7960"]

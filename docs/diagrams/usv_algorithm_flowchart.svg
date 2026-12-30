@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 932.5424999999998 1405.4750000000001" width="932.5424999999998" height="1405.4750000000001" style="--bg:#ffffff;--fg:#000000;--line:#000000;--accent:#000000;--muted:#000000;--surface:#ffffff;--border:#000000;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="START" data-to="INIT" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="803.7659999999998,1227.675 803.7659999999998,1255.675" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="INIT" data-to="SENSE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="803.7659999999998,1292.575 803.7659999999998,1316.575 380.9940535714285,1316.575 380.9940535714285,1328.575" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="SENSE" data-to="SAFE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="231.94048214285704,1328.575 231.94048214285704,1316.575 40.039999999999964,1316.575 40.039999999999964,312.06899999999996 141.29841666666653,312.06899999999996 141.29841666666653,177.82674999999992" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="SAFE" data-to="STOP" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Yes" points="233.18291666666653,177.82675000000006 233.18291666666653,312.06899999999996 323.10766666666655,312.06899999999996 323.10766666666655,1231.675 358.71783333333326,1231.675 358.71783333333326,1255.675" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="STOP" data-to="SENSE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="383.98749999999995,1292.575 383.98749999999995,1292.575 321.3726249999999,1292.575 321.3726249999999,1328.575" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="SAFE" data-to="TRASH" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="No" points="187.24066666666658,223.76899999999998 187.24066666666658,324.06899999999996" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="TRASH" data-to="S2" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Yes" points="159.82349999999997,461.1548333333333 159.82349999999997,850.78" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="S2" data-to="VS" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="159.82349999999997,904.5799999999999 159.82349999999997,936.1299999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="VS" data-to="CAPTURED" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="159.82349999999997,973.0299999999999 159.82349999999985,1013.03" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="CAPTURED" data-to="SENSE" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="No" points="138.45783333333316,1119.8583333333331 138.45783333333316,1171.375 118.64199999999994,1171.375 118.64199999999994,1304.575 261.75119642857135,1304.575 261.75119642857135,1328.575" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="CAPTURED" data-to="SCAN" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Yes" points="181.18916666666655,1119.8583333333333 181.18916666666655,1171.375 201.00499999999994,1171.375 201.00499999999994,1255.675" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="SCAN" data-to="SENSE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="201.00499999999994,1292.575 201.00499999999994,1292.575 291.56191071428566,1292.575 291.56191071428566,1328.575" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="TRASH" data-to="P1DONE" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="No" points="214.65783333333326,461.1548333333333 214.65783333333326,500.572 533.0231845238094,500.572 533.0231845238094,572.872" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="P1DONE" data-to="CSTAR" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="No" points="512.5220178571427,675.3778333333332 512.5220178571427,707.879 418.4381666666666,707.879 418.4381666666666,780.179" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="P1DONE" data-to="IACO1" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Yes" points="553.5243511904761,675.3778333333332 553.5243511904761,707.879 631.4766666666666,707.879 631.4766666666665,780.179" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="CSTAR" data-to="PLAN" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="418.4381666666666,817.079 418.4381666666666,833.9295 533.0231845238094,833.9295 533.0231845238094,850.78" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="IACO1" data-to="PLAN" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="631.4766666666666,817.079 631.4766666666666,833.9295 533.0231845238094,833.9295 533.0231845238094,850.78" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="PLAN" data-to="GUID" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="533.0231845238094,887.68 533.0231845238094,936.1299999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="GUID" data-to="RGATE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="533.0231845238094,973.0299999999999 533.0231845238094,1013.03" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="RGATE" data-to="ACT" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Yes" points="557.1058511904761,1133.4433333333332 557.1058511904761,1183.375 587.3929999999999,1183.375 587.3929999999999,1255.675" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="RGATE" data-to="STOP" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="No" points="508.9405178571427,1133.4433333333332 508.9405178571427,1171.375 435.88949999999994,1171.375 435.88949999999994,1231.675 409.2571666666666,1231.675 409.2571666666666,1255.675" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ACT" data-to="SENSE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="587.3929999999999,1292.575 587.3929999999999,1304.575 351.18333928571417,1304.575 351.18333928571417,1328.575" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="SAFE" data-to="STOP" data-label="Yes">
+  <rect x="304.60766666666655" y="714.879" width="36.658" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="322.93666666666655" y="730.029" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Yes</text>
+</g>
+<g class="edge-label" data-from="SAFE" data-to="TRASH" data-label="No">
+  <rect x="171.74066666666658" y="258.769" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="187.0996666666666" y="273.919" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">No</text>
+</g>
+<g class="edge-label" data-from="TRASH" data-to="S2" data-label="Yes">
+  <rect x="141.32349999999985" y="779.181" width="36.658" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="159.65249999999986" y="794.331" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Yes</text>
+</g>
+<g class="edge-label" data-from="CAPTURED" data-to="SENSE" data-label="No">
+  <rect x="103.14199999999994" y="1178.375" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="118.50099999999995" y="1193.525" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">No</text>
+</g>
+<g class="edge-label" data-from="CAPTURED" data-to="SCAN" data-label="Yes">
+  <rect x="182.50499999999994" y="1178.375" width="36.658" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="200.83399999999995" y="1193.525" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Yes</text>
+</g>
+<g class="edge-label" data-from="TRASH" data-to="P1DONE" data-label="No">
+  <rect x="517.5231845238094" y="507.572" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="532.8821845238094" y="522.722" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">No</text>
+</g>
+<g class="edge-label" data-from="P1DONE" data-to="CSTAR" data-label="No">
+  <rect x="402.9381666666666" y="714.879" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="418.29716666666656" y="730.029" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">No</text>
+</g>
+<g class="edge-label" data-from="P1DONE" data-to="IACO1" data-label="Yes">
+  <rect x="612.9766666666666" y="714.879" width="36.658" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="631.3056666666665" y="730.029" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Yes</text>
+</g>
+<g class="edge-label" data-from="RGATE" data-to="ACT" data-label="Yes">
+  <rect x="568.8929999999999" y="1190.375" width="36.658" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="587.2219999999999" y="1205.525" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Yes</text>
+</g>
+<g class="edge-label" data-from="RGATE" data-to="STOP" data-label="No">
+  <rect x="420.38949999999994" y="1178.375" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="435.7484999999999" y="1193.525" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">No</text>
+</g>
+<g class="node" data-id="START" data-label="Start" data-shape="stadium">
+  <rect x="768.7119999999998" y="1190.7749999999999" width="70.108" height="36.900000000000006" rx="18.450000000000003" ry="18.450000000000003" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="803.7659999999997" y="1209.225" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Start</text>
+</g>
+<g class="node" data-id="INIT" data-label="Init ROS 2, EKF, STM32" data-shape="rectangle">
+  <rect x="714.9894999999999" y="1255.675" width="177.55299999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="803.7659999999998" y="1274.125" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Init ROS 2, EKF, STM32</text>
+</g>
+<g class="node" data-id="SENSE" data-label="Read Camera AI + IMU + GPS" data-shape="rectangle">
+  <rect x="202.12976785714278" y="1328.575" width="208.67499999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="306.46726785714276" y="1347.025" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Read Camera AI + IMU + GPS</text>
+</g>
+<g class="node" data-id="SAFE" data-label="person_alert or
+FAULT or E-STOP?" data-shape="diamond">
+  <polygon points="187.24066666666658,40.000000000000014 279.1251666666666,131.8845 187.24066666666658,223.769 95.3561666666666,131.8845" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="187.24066666666658" y="131.8845" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="187.24066666666658" dy="-3.9000000000000012">person_alert or</tspan><tspan x="187.24066666666658" dy="16.900000000000002">FAULT or E-STOP?</tspan></text>
+</g>
+<g class="node" data-id="STOP" data-label="Stop Motors &amp; Hold" data-shape="rectangle">
+  <rect x="308.17849999999993" y="1255.675" width="151.618" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="383.98749999999995" y="1274.125" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Stop Motors &amp; Hold</text>
+</g>
+<g class="node" data-id="TRASH" data-label="Trash Detected?" data-shape="diamond">
+  <polygon points="187.2406666666666,324.06899999999996 269.4921666666666,406.3204999999999 187.2406666666666,488.5719999999999 104.98916666666662,406.3204999999999" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="187.2406666666666" y="406.3204999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Trash Detected?</text>
+</g>
+<g class="node" data-id="S2" data-label="Stage 2: IACO Collect
+Lock Pan 0°" data-shape="rectangle">
+  <rect x="78.457" y="850.78" width="162.73299999999998" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="159.82349999999997" y="877.68" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="159.82349999999997" dy="-3.9000000000000012">Stage 2: IACO Collect</tspan><tspan x="159.82349999999997" dy="16.900000000000002">Lock Pan 0°</tspan></text>
+</g>
+<g class="node" data-id="VS" data-label="Guidance: ILOS / Visual Servo" data-shape="rectangle">
+  <rect x="51.039999999999964" y="936.1299999999999" width="217.56699999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="159.82349999999994" y="954.5799999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Guidance: ILOS / Visual Servo</text>
+</g>
+<g class="node" data-id="CAPTURED" data-label="Captured?" data-shape="diamond">
+  <polygon points="159.82349999999985,1013.03 223.92049999999983,1077.127 159.82349999999985,1141.224 95.72649999999986,1077.127" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="159.82349999999985" y="1077.127" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Captured?</text>
+</g>
+<g class="node" data-id="SCAN" data-label="360° Verify Scan" data-shape="rectangle">
+  <rect x="129.64199999999994" y="1255.675" width="142.726" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="201.00499999999994" y="1274.125" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">360° Verify Scan</text>
+</g>
+<g class="node" data-id="P1DONE" data-label="Phase 1
+C* Done?" data-shape="diamond">
+  <polygon points="533.0231845238094,572.872 594.5266845238094,634.3755 533.0231845238094,695.879 471.51968452380936,634.3755" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="533.0231845238094" y="634.3755" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="533.0231845238094" dy="-3.9000000000000012">Phase 1</tspan><tspan x="533.0231845238094" dy="16.900000000000002">C* Done?</tspan></text>
+</g>
+<g class="node" data-id="CSTAR" data-label="Phase 1: C* Coverage" data-shape="rectangle">
+  <rect x="334.10766666666655" y="780.179" width="168.661" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="418.4381666666666" y="798.629" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Phase 1: C* Coverage</text>
+</g>
+<g class="node" data-id="IACO1" data-label="Phase 2: IACO Hotspot Patrol" data-shape="rectangle">
+  <rect x="526.7686666666666" y="780.179" width="209.41599999999994" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="631.4766666666666" y="798.629" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Phase 2: IACO Hotspot Patrol</text>
+</g>
+<g class="node" data-id="PLAN" data-label="Nav2 SmacPlannerHybrid" data-shape="rectangle">
+  <rect x="435.3546845238094" y="850.78" width="195.33699999999996" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="533.0231845238094" y="869.23" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Nav2 SmacPlannerHybrid</text>
+</g>
+<g class="node" data-id="GUID" data-label="Guidance: ILOS / MRPP" data-shape="rectangle">
+  <rect x="443.5056845238094" y="936.1299999999999" width="179.03499999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="533.0231845238094" y="954.5799999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Guidance: ILOS / MRPP</text>
+</g>
+<g class="node" data-id="RGATE" data-label="ReverseGate
+Clear?" data-shape="diamond">
+  <polygon points="533.0231845238094,1013.03 605.2711845238093,1085.278 533.0231845238094,1157.526 460.7751845238094,1085.278" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="533.0231845238094" y="1085.278" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="533.0231845238094" dy="-3.9000000000000012">ReverseGate</tspan><tspan x="533.0231845238094" dy="16.900000000000002">Clear?</tspan></text>
+</g>
+<g class="node" data-id="ACT" data-label="MAVLink → STM32 → Motors" data-shape="rectangle">
+  <rect x="483.7964999999999" y="1255.675" width="207.19299999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="587.3929999999999" y="1274.125" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">MAVLink → STM32 → Motors</text>
+</g>
+</svg>

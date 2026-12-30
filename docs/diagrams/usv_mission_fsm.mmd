@@ -1,0 +1,20 @@
+stateDiagram-v2
+    [*] --> WAIT_NAV2
+    WAIT_NAV2 --> PHASE1_CSTAR : Nav2 &amp; Odom Ready
+
+    PHASE1_CSTAR --> STAGE2_COLLECT : Trash Observed
+    STAGE2_COLLECT --> POST_CAPTURE_360_SCAN : Captured in Bow
+    POST_CAPTURE_360_SCAN --> PHASE1_CSTAR : Phase 1 Incomplete
+    POST_CAPTURE_360_SCAN --> PHASE2_STAGE1 : Phase 1 Complete
+
+    PHASE1_CSTAR --> PHASE2_STAGE1 : Coverage Complete
+    PHASE2_STAGE1 --> STAGE2_COLLECT : Trash Observed
+    STAGE2_COLLECT --> PHASE2_STAGE1 : Target Unreachable (60s)
+
+    PHASE1_CSTAR --> EMERGENCY : person_alert / FAULT
+    PHASE2_STAGE1 --> EMERGENCY : person_alert / FAULT
+    STAGE2_COLLECT --> EMERGENCY : person_alert / FAULT
+    POST_CAPTURE_360_SCAN --> EMERGENCY : person_alert / FAULT
+
+    EMERGENCY --> PHASE1_CSTAR : Alert Cleared (P1)
+    EMERGENCY --> PHASE2_STAGE1 : Alert Cleared (P2)

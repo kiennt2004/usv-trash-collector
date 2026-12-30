@@ -1,0 +1,7 @@
+scenario,vel_scale_err_pct,yaw_drift_deg_per_min,pos_noise_std_m,true_cte_rmse_mean_m,true_cte_rmse_std_m,true_cte_max_mean_m,end_pos_err_mean_m,within_safe_band_pct
+ideal_0pct,0.0,0.0,0.0,0.1693,0.0,0.305,0.3403,100.0
+low_indoor_2pct,2.0,1.5,0.01,0.2309,0.0196,0.519,0.596,50.0
+nominal_dr_5pct,5.0,3.0,0.02,0.4072,0.0555,1.0484,1.2922,0.0
+moderate_10pct,10.0,6.0,0.03,0.7698,0.1795,2.1733,2.5514,0.0
+severe_15pct,15.0,10.0,0.05,1.1814,0.4042,3.3908,3.9108,0.0
+extreme_25pct,25.0,15.0,0.08,2.0186,1.1167,5.3803,6.7278,0.0

@@ -1,0 +1,234 @@
+{
+  "label": "ilos_novs_r1",
+  "status": "completed",
+  "mission_start_sim_s": 10.8,
+  "phase2_enter_sim_s": 664.464,
+  "phase1_duration_s": 653.66,
+  "phase1_path_length_m": 257.47,
+  "total_path_length_m": 263.03,
+  "cte_rmse_m": 0.097,
+  "cte_mean_m": 0.0628,
+  "cte_p95_m": 0.2319,
+  "cte_max_m": 0.4854,
+  "cte_samples": 5987,
+  "d_min_center_m": 0.1781,
+  "d_min_hull_m": 0.0181,
+  "d_bank_min_center_m": 0.1781,
+  "d_obs_min_center_m": 0.5195,
+  "smac_plan_count": 474,
+  "smac_mean_interval_s": 1.381,
+  "cstar_unique_cells_entered": 165,
+  "cstar_total_cell_entries": 335,
+  "cstar_overlap_ratio_pct": 50.75,
+  "reverse_blocked_events": 0,
+  "mean_vx_mps": 0.3894,
+  "max_vx_mps": 0.706,
+  "mean_abs_wz_rps": 0.4412,
+  "state_transitions": [
+    {
+      "t_sim": 1.814,
+      "t_mission": 0.0,
+      "from": "INIT",
+      "to": "WAIT_NAV2"
+    },
+    {
+      "t_sim": 10.8,
+      "t_mission": 0.0,
+      "from": "WAIT_NAV2",
+      "to": "PHASE1_CSTAR_COVERAGE"
+    },
+    {
+      "t_sim": 33.2,
+      "t_mission": 22.4,
+      "from": "PHASE1_CSTAR_COVERAGE",
+      "to": "IACO_STAGE2_COLLECT"
+    },
+    {
+      "t_sim": 41.608,
+      "t_mission": 30.808,
+      "from": "IACO_STAGE2_COLLECT",
+      "to": "POST_CAPTURE_360_SCAN"
+    },
+    {
+      "t_sim": 48.802,
+      "t_mission": 38.002,
+      "from": "POST_CAPTURE_360_SCAN",
+      "to": "IACO_STAGE2_COLLECT"
+    },
+    {
+      "t_sim": 54.392,
+      "t_mission": 43.592,
+      "from": "IACO_STAGE2_COLLECT",
+      "to": "POST_CAPTURE_360_SCAN"
+    },
+    {
+      "t_sim": 60.58,
+      "t_mission": 49.78,
+      "from": "POST_CAPTURE_360_SCAN",
+      "to": "PHASE1_CSTAR_COVERAGE"
+    },
+    {
+      "t_sim": 112.576,
+      "t_mission": 101.776,
+      "from": "PHASE1_CSTAR_COVERAGE",
+      "to": "IACO_STAGE2_COLLECT"
+    },
+    {
+      "t_sim": 117.0,
+      "t_mission": 106.2,
+      "from": "IACO_STAGE2_COLLECT",
+      "to": "POST_CAPTURE_360_SCAN"
+    },
+    {
+      "t_sim": 123.414,
+      "t_mission": 112.614,
+      "from": "POST_CAPTURE_360_SCAN",
+      "to": "PHASE1_CSTAR_COVERAGE"
+    },
+    {
+      "t_sim": 227.894,
+      "t_mission": 217.094,
+      "from": "PHASE1_CSTAR_COVERAGE",
+      "to": "IACO_STAGE2_COLLECT"
+    },
+    {
+      "t_sim": 238.788,
+      "t_mission": 227.988,
+      "from": "IACO_STAGE2_COLLECT",
+      "to": "POST_CAPTURE_360_SCAN"
+    },
+    {
+      "t_sim": 245.602,
+      "t_mission": 234.802,
+      "from": "POST_CAPTURE_360_SCAN",
+      "to": "PHASE1_CSTAR_COVERAGE"
+    },
+    {
+      "t_sim": 254.404,
+      "t_mission": 243.604,
+      "from": "PHASE1_CSTAR_COVERAGE",
+      "to": "IACO_STAGE2_COLLECT"
+    },
+    {
+      "t_sim": 262.202,
+      "t_mission": 251.402,
+      "from": "IACO_STAGE2_COLLECT",
+      "to": "POST_CAPTURE_360_SCAN"
+    },
+    {
+      "t_sim": 269.35,
+      "t_mission": 258.55,
+      "from": "POST_CAPTURE_360_SCAN",
+      "to": "PHASE1_CSTAR_COVERAGE"
+    },
+    {
+      "t_sim": 356.196,
+      "t_mission": 345.396,
+      "from": "PHASE1_CSTAR_COVERAGE",
+      "to": "IACO_STAGE2_COLLECT"
+    },
+    {
+      "t_sim": 364.402,
+      "t_mission": 353.602,
+      "from": "IACO_STAGE2_COLLECT",
+      "to": "POST_CAPTURE_360_SCAN"
+    },
+    {
+      "t_sim": 370.778,
+      "t_mission": 359.978,
+      "from": "POST_CAPTURE_360_SCAN",
+      "to": "PHASE1_CSTAR_COVERAGE"
+    },
+    {
+      "t_sim": 399.188,
+      "t_mission": 388.388,
+      "from": "PHASE1_CSTAR_COVERAGE",
+      "to": "IACO_STAGE2_COLLECT"
+    },
+    {
+      "t_sim": 404.586,
+      "t_mission": 393.786,
+      "from": "IACO_STAGE2_COLLECT",
+      "to": "POST_CAPTURE_360_SCAN"
+    },
+    {
+      "t_sim": 411.8,
+      "t_mission": 401.0,
+      "from": "POST_CAPTURE_360_SCAN",
+      "to": "PHASE1_CSTAR_COVERAGE"
+    },
+    {
+      "t_sim": 420.8,
+      "t_mission": 410.0,
+      "from": "PHASE1_CSTAR_COVERAGE",
+      "to": "IACO_STAGE2_COLLECT"
+    },
+    {
+      "t_sim": 425.292,
+      "t_mission": 414.492,
+      "from": "IACO_STAGE2_COLLECT",
+      "to": "POST_CAPTURE_360_SCAN"
+    },
+    {
+      "t_sim": 432.872,
+      "t_mission": 422.072,
+      "from": "POST_CAPTURE_360_SCAN",
+      "to": "PHASE1_CSTAR_COVERAGE"
+    },
+    {
+      "t_sim": 664.464,
+      "t_mission": 653.664,
+      "from": "PHASE1_CSTAR_COVERAGE",
+      "to": "PHASE2_IACO_STAGE1_PATROL"
+    }
+  ],
+  "csv_path": "/home/kien/ros2_ws/docs/experiments/ilos_novs_r1_trajectory.csv",
+  "bag_dir": "/home/kien/usv_data/bags/usv_thesis_ilos_novs_r1_20261230_125115",
+  "captured_uids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+  ],
+  "captured_count": 12,
+  "orbit_cancel_total": 2,
+  "orbit_cancel_stage2": 0,
+  "rev_lock_skip_count": 0,
+  "cstar_covered_cells": 144,
+  "cstar_water_cells": 146,
+  "cstar_coverage_pct": 98.6,
+  "cstar_blocked_cells": 54,
+  "cstar_covered_area_m2": 116.64,
+  "coverage_speed_m2_s": 0.1784,
+  "iaco_stage1_M": 11,
+  "iaco_stage1_length_m": 41.6,
+  "iaco_stage1_time_ms": 134.0,
+  "cstar_unvisited_cells": 2,
+  "gt_trash_captured_count": 12,
+  "gt_trash_total": 12,
+  "gt_trash_mean_approach_m": 0.0414,
+  "gt_trash_min_dists_m": {
+    "1": 0.0081,
+    "2": 0.0115,
+    "3": 0.0081,
+    "4": 0.0454,
+    "5": 0.0148,
+    "6": 0.0345,
+    "7": 0.0199,
+    "8": 0.0363,
+    "9": 0.0574,
+    "10": 0.0623,
+    "11": 0.1591,
+    "12": 0.0395
+  },
+  "smac_replan_hz": 0.725
+}

@@ -1,0 +1,68 @@
+[
+  {
+    "scenario": "ideal_0pct",
+    "vel_scale_err_pct": 0.0,
+    "yaw_drift_deg_per_min": 0.0,
+    "pos_noise_std_m": 0.0,
+    "true_cte_rmse_mean_m": 0.1693,
+    "true_cte_rmse_std_m": 0.0,
+    "true_cte_max_mean_m": 0.305,
+    "end_pos_err_mean_m": 0.3403,
+    "within_safe_band_pct": 100.0
+  },
+  {
+    "scenario": "low_indoor_2pct",
+    "vel_scale_err_pct": 2.0,
+    "yaw_drift_deg_per_min": 1.5,
+    "pos_noise_std_m": 0.01,
+    "true_cte_rmse_mean_m": 0.2309,
+    "true_cte_rmse_std_m": 0.0196,
+    "true_cte_max_mean_m": 0.519,
+    "end_pos_err_mean_m": 0.596,
+    "within_safe_band_pct": 50.0
+  },
+  {
+    "scenario": "nominal_dr_5pct",
+    "vel_scale_err_pct": 5.0,
+    "yaw_drift_deg_per_min": 3.0,
+    "pos_noise_std_m": 0.02,
+    "true_cte_rmse_mean_m": 0.4072,
+    "true_cte_rmse_std_m": 0.0555,
+    "true_cte_max_mean_m": 1.0484,
+    "end_pos_err_mean_m": 1.2922,
+    "within_safe_band_pct": 0.0
+  },
+  {
+    "scenario": "moderate_10pct",
+    "vel_scale_err_pct": 10.0,
+    "yaw_drift_deg_per_min": 6.0,
+    "pos_noise_std_m": 0.03,
+    "true_cte_rmse_mean_m": 0.7698,
+    "true_cte_rmse_std_m": 0.1795,
+    "true_cte_max_mean_m": 2.1733,
+    "end_pos_err_mean_m": 2.5514,
+    "within_safe_band_pct": 0.0
+  },
+  {
+    "scenario": "severe_15pct",
+    "vel_scale_err_pct": 15.0,
+    "yaw_drift_deg_per_min": 10.0,
+    "pos_noise_std_m": 0.05,
+    "true_cte_rmse_mean_m": 1.1814,
+    "true_cte_rmse_std_m": 0.4042,
+    "true_cte_max_mean_m": 3.3908,
+    "end_pos_err_mean_m": 3.9108,
+    "within_safe_band_pct": 0.0
+  },
+  {
+    "scenario": "extreme_25pct",
+    "vel_scale_err_pct": 25.0,
+    "yaw_drift_deg_per_min": 15.0,
+    "pos_noise_std_m": 0.08,
+    "true_cte_rmse_mean_m": 2.0186,
+    "true_cte_rmse_std_m": 1.1167,
+    "true_cte_max_mean_m": 5.3803,
+    "end_pos_err_mean_m": 6.7278,
+    "within_safe_band_pct": 0.0
+  }
+]

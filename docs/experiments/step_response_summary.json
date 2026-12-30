@@ -1,0 +1,15 @@
+{
+  "samples": 650,
+  "fwd_cmd_mps": 0.65,
+  "fwd_ss_mps": 0.7049,
+  "fwd_t90_s": 0.5,
+  "fwd_yaw_drift_rad": 0.00048,
+  "coast_dist_m": 0.839,
+  "coast_stop_time_s": 3.55,
+  "rev_cmd_mps": -0.2,
+  "rev_ss_mps": -0.2161,
+  "rev_t90_s": 0.6,
+  "yaw_cmd_rps": 1.0,
+  "yaw_ss_rps": 1.052,
+  "yaw_t90_s": 0.15
+}

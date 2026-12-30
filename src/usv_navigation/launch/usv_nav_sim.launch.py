@@ -90,7 +90,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument(
             'enable_trip_logger',
             default_value='true',
-            description='Record USV trajectory to ~/usv_logs/trip_*.{csv,geojson,json}.',
+            description='Record USV trajectory to ~/usv_data/trips/trip_*.{csv,geojson,json}.',
         ),
         DeclareLaunchArgument(
             'use_sim_time',
@@ -283,7 +283,7 @@ def generate_launch_description() -> LaunchDescription:
             condition=IfCondition(enable_mission),
         ),
 
-        # 5b. Trip Logger (ghi hành trình mô phỏng vào ~/usv_logs/)
+        # 5b. Trip Logger (ghi hành trình mô phỏng vào ~/usv_data/trips/)
         Node(
             package='usv_navigation',
             executable='trip_logger',

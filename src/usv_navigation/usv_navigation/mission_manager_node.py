@@ -340,7 +340,7 @@ class _MissionManagerCoreMixin:
         self.declare_parameter("heatmap_cell_size_m", 1.2)
         self.declare_parameter(
             "heatmap_save_path",
-            str(Path.home() / ".ros" / "usv_trash_heatmap.json"),
+            str(Path.home() / "usv_data" / "heatmap" / "usv_trash_heatmap.json"),
         )
         self.declare_parameter("load_existing_heatmap", True)
         self.declare_parameter("skip_phase1_if_heatmap_exists", False)

@@ -3,7 +3,7 @@
 Node tự động ghi lại hành trình di chuyển của USV (thuần Python, ZERO numpy)
 hoạt động thống nhất cho cả Mô phỏng Gazebo (`sim`) và Chạy thực tế (`real`).
 
-Đầu ra tự động trong `~/usv_logs/` (có thể đổi qua tham số `log_dir`):
+Đầu ra tự động trong `~/usv_data/trips/` (có thể đổi qua tham số `log_dir`):
   - `trip_YYYYMMDD_HHMMSS_<mode>.csv`      : log từng điểm (flush từng dòng — chống mất khi mất điện).
   - `trip_YYYYMMDD_HHMMSS_<mode>.geojson`  : quỹ đạo GPS chuẩn GeoJSON (nếu có fix GPS).
   - `trip_YYYYMMDD_HHMMSS_<mode>_summary.json` : tổng kết quãng đường, thời gian, tốc độ TB/max.
@@ -297,7 +297,7 @@ class TripLoggerNode(Node):  # type: ignore[misc]
             raise RuntimeError("rclpy chưa khả dụng.")
         super().__init__("trip_logger")
 
-        self.declare_parameter("log_dir", str(Path.home() / "usv_logs"))
+        self.declare_parameter("log_dir", str(Path.home() / "usv_data" / "trips"))
         self.declare_parameter("trip_mode", "real")
         self.declare_parameter("min_dist_m", 0.15)
         self.declare_parameter("min_interval_s", 1.0)

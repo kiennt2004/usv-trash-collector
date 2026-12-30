@@ -8,9 +8,9 @@ set -euo pipefail
 LABEL="${1:-run}"
 TS="$(date +%Y%m%d_%H%M%S)"
 WS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUT_DIR="${WS_DIR}/bags/usv_${LABEL}_${TS}"
+OUT_DIR="${HOME}/usv_data/bags/usv_${LABEL}_${TS}"
 
-mkdir -p "${WS_DIR}/bags"
+mkdir -p "${HOME}/usv_data/bags"
 echo "[INFO] Đang ghi ros2 bag vào: ${OUT_DIR}"
 echo "[INFO] Nhấn Ctrl+C để dừng ghi."
 

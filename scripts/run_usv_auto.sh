@@ -89,13 +89,13 @@ setup_dds_env() {
 resolve_heatmap_path() {
   local raw="$1"
   if [[ -z "${raw}" ]]; then
-    echo "${HOME}/.ros/usv_trash_heatmap.json"
+    echo "${HOME}/usv_data/heatmap/usv_trash_heatmap.json"
   elif [[ "${raw}" == */* ]]; then
     # Mở rộng ~ nếu có
     echo "${raw/#\~/${HOME}}"
   else
     [[ "${raw}" != *.json ]] && raw="${raw}.json"
-    echo "${HOME}/.ros/${raw}"
+    echo "${HOME}/usv_data/heatmap/${raw}"
   fi
 }
 
@@ -259,8 +259,8 @@ start_bag_recorder() {
   fi
   local ts
   ts="$(date +%Y%m%d_%H%M%S)"
-  local out_dir="${WS_DIR}/bags/usv_${label}_${ts}"
-  mkdir -p "${WS_DIR}/bags"
+  local out_dir="${HOME}/usv_data/bags/usv_${label}_${ts}"
+  mkdir -p "${HOME}/usv_data/bags"
 
   local topics=("${BAG_TOPICS_CORE[@]}")
   if [[ "${mode}" == "full" ]]; then

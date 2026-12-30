@@ -289,7 +289,7 @@ def generate_launch_description() -> LaunchDescription:
             condition=IfCondition(enable_mission),
         ),
 
-        # 7. Trip Logger (ghi hành trình chạy thật vào ~/usv_logs/)
+        # 7. Trip Logger (ghi hành trình chạy thật vào ~/usv_data/trips/)
         Node(
             package='usv_navigation',
             executable='trip_logger',

@@ -125,6 +125,7 @@ from usv_navigation.pan_scan_scheduler import (
     quat_to_rpy,
     sanitize_finite,
 )
+from usv_navigation.pca9685_driver import Pca9685PanTiltDriver
 
 def pack_pointcloud2_bytes(points_xyz: Sequence[Tuple[float, float, float]]) -> bytes:
     """Đóng gói nhị phân mảng điểm (x, y, z) chuẩn FLOAT32 little-endian (12 byte/điểm)."""
@@ -842,6 +843,12 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         self.declare_parameter("servo_acc", 50)
         self.declare_parameter("invert_servo_dir", False)
         self.declare_parameter("external_mount_driver", True)
+        self.declare_parameter("pan_driver_mode", "sim")
+        self.declare_parameter("pca9685_bus", 1)
+        self.declare_parameter("pca9685_address", 0x40)
+        self.declare_parameter("pca9685_pan_channel", 0)
+        self.declare_parameter("pca9685_tilt_channel", 1)
+        self.declare_parameter("pca9685_tilt_fixed_deg", 0.0)
         self.declare_parameter("publish_camera_tf", False)
         self.declare_parameter("force_dry_run", False)
         self.declare_parameter("max_pan_deg", 85.0)
@@ -905,10 +912,28 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         self.tf_broadcaster = TransformBroadcaster(self) if self.publish_camera_tf else None
         self._ext_pan_rad: float = 0.0
         self._ext_pan_moving: bool = False
-        self.driver = SimPanServo(
-            max_pan_rad=max_pan_rad,
-            max_speed_rad_s=float(self.get_parameter("max_pan_speed_rad_s").value),
-        )
+        pan_driver_mode = str(self.get_parameter("pan_driver_mode").value).strip().lower()
+        force_dry = bool(self.get_parameter("force_dry_run").value)
+        if not self.external_mount_driver and pan_driver_mode == "pca9685":
+            self.driver = Pca9685PanTiltDriver(
+                i2c_bus=int(self.get_parameter("pca9685_bus").value),
+                address=int(self.get_parameter("pca9685_address").value),
+                pan_channel=int(self.get_parameter("pca9685_pan_channel").value),
+                tilt_channel=int(self.get_parameter("pca9685_tilt_channel").value),
+                max_pan_rad=max_pan_rad,
+                max_speed_rad_s=float(self.get_parameter("max_pan_speed_rad_s").value),
+                moving_omega_thresh_rad_s=float(
+                    self.get_parameter("moving_omega_thresh_rad_s").value
+                ),
+                tilt_fixed_deg=float(self.get_parameter("pca9685_tilt_fixed_deg").value),
+                invert_pan=bool(self.get_parameter("invert_servo_dir").value),
+                force_dry_run=force_dry,
+            )
+        else:
+            self.driver = SimPanServo(
+                max_pan_rad=max_pan_rad,
+                max_speed_rad_s=float(self.get_parameter("max_pan_speed_rad_s").value),
+            )
 
         ctrl_cfg = PanControllerConfig(
             max_pan_rad=max_pan_rad,
@@ -1003,7 +1028,13 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         mode_desc = (
             "EXTERNAL MOUNT (stm32_mavlink_bridge -> /camera/pan_cmd_deg)"
             if self.external_mount_driver
-            else "SIM PAN SERVO (Gazebo dry-run)"
+            else (
+                f"WAVESHARE PCA9685 HAT (I2C{self.driver.i2c_bus} 0x{self.driver.address:02x}, "
+                f"MG90S Pan CH{self.driver.pan_channel} / SG90 Tilt CH{self.driver.tilt_channel} locked 0°, "
+                f"dry_run={self.driver.dry_run})"
+                if isinstance(self.driver, Pca9685PanTiltDriver)
+                else "SIM PAN SERVO (Gazebo dry-run)"
+            )
         )
         self.get_logger().info(
             f"CameraPanBridge sẵn sàng [{mode_desc}]: pan=±{math.degrees(max_pan_rad):.0f}°, "
@@ -1168,6 +1199,8 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         self.rear_clear_pub.publish(Bool(data=bool(self.perception.rear_clear(now_sec))))
 
     def destroy_node(self) -> bool:
+        if hasattr(self.driver, "close"):
+            self.driver.close()
         return super().destroy_node()
 
 

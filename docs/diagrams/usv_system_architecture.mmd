@@ -2,7 +2,8 @@ flowchart TB
     subgraph PI5["Raspberry Pi 5 — Ubuntu 24.04 / ROS 2 Jazzy"]
         CAM["Pi Cam 3 (IMX708)<br/>HFOV 66°, cam_z=0.163m"]
         AI["AI Perception Node<br/>YOLO26n + DDRNet23s"]
-        BR["CameraPanBridgeNode<br/>cam_x=0.14m, Shadow 0.60m"]
+        BR["CameraPanBridgeNode<br/>cam_x=0.14m, Shadow 0.60m<br/>PCA9685 @ I2C1 (0x40)"]
+        HAT["Waveshare Pan-Tilt HAT<br/>MG90S Pan CH0 (±85°)<br/>SG90 Tilt CH1 (locked 0°)"]
         EKF["EKF + navsat_transform<br/>/odom &amp; TF"]
         MM["MissionManagerNode<br/>C* + 2-Tier IACO"]
         NAV2["Nav2 Stack<br/>SmacHybrid + Costmap 2D"]
@@ -18,14 +19,14 @@ flowchart TB
         DRV["2x BTS7960 (TIM1 16kHz)<br/>PE7 BTS_EN"]
         K1["Relay K1 (PD0..3)<br/>NC=RC / NO=Auto"]
         MOT["2x RS-390 Motors<br/>(2S 7.4V Battery)"]
-        SRV["Pan-Tilt Servo B0283<br/>TIM3 50Hz (±85°)"]
     end
 
     CAM --> AI
     AI -->|"/usv/env_state"| BR
     AI -->|"/usv/env_state"| MM
     BR -->|"/camera_obstacles"| NAV2
-    BR -->|"/camera/pan_cmd_deg"| MB
+    BR -->|"I2C1 50Hz"| HAT
+    BR -->|"/usv/camera_mount_state"| AI
     EKF -->|"/odom"| BR
     EKF -->|"/odom"| MM
     EKF -->|"/odom"| GUID
@@ -35,9 +36,8 @@ flowchart TB
     RG -->|"/cmd_vel"| MB
     MB <-->|"USART2 921600 bps"| CORE
     MB -->|"/usv/imu/data, /gps/fix"| EKF
-    MB -->|"/usv/camera_mount_state"| AI
     GY --> CORE
     GPS --> CORE
     CORE --> DRV --> K1 --> MOT
     CORE --> K1
-    CORE --> SRV
+

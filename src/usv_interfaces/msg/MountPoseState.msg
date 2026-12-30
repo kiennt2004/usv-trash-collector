@@ -8,8 +8,8 @@ std_msgs/Header header
 float32 roll_rad
 float32 pitch_rad
 
-# Góc thực tế cổ Servo Arducam B0283 / GH-S37D (556..2444 µs), radian, miền [-1.484, +1.484] (±85°).
-# (Tương thích ngược với cổ ST3215 ±135° trong mô phỏng.)
+# Góc thực tế cổ Servo Pan-Tilt Waveshare HAT (PCA9685 I2C1 0x40, MG90S Pan CH0, SG90 Tilt CH1 khóa 0°),
+# radian, miền [-1.484, +1.484] (±85°, slew 90°/s). (Tương thích ngược B0283 / ST3215.)
 # > 0: camera quay sang TRÁI, < 0: camera quay sang PHẢI
 float32 pan_angle_rad
 

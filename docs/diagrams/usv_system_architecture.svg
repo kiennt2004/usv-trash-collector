@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 796.0587499999999 1659.3999999999996" width="796.0587499999999" height="1659.3999999999996" style="--bg:#ffffff;--fg:#000000;--line:#000000;--accent:#000000;--muted:#000000;--surface:#ffffff;--border:#000000;background:var(--bg)">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 810.03655 1693.1999999999998" width="810.03655" height="1693.1999999999998" style="--bg:#ffffff;--fg:#000000;--line:#000000;--accent:#000000;--muted:#000000;--surface:#ffffff;--border:#000000;background:var(--bg)">
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
   text { font-family: 'Inter', system-ui, sans-serif; }
@@ -27,167 +27,168 @@
   </marker>
 </defs>
 <g class="subgraph" data-id="PI5" data-label="Raspberry Pi 5 — Ubuntu 24.04 / ROS 2 Jazzy">
-  <rect x="67.66899999999998" y="40" width="688.3897499999999" height="978.0999999999998" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
-  <rect x="67.66899999999998" y="40" width="688.3897499999999" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
-  <text x="79.66899999999998" y="54" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Raspberry Pi 5 — Ubuntu 24.04 / ROS 2 Jazzy</text>
+  <rect x="143.39991666666663" y="40" width="626.6366333333334" height="1011.8999999999997" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="143.39991666666663" y="40" width="626.6366333333334" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="155.39991666666663" y="54" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Raspberry Pi 5 — Ubuntu 24.04 / ROS 2 Jazzy</text>
 </g>
 <g class="subgraph" data-id="MCU" data-label="STM32F407G-DISC1 — FreeRTOS 50 Hz">
-  <rect x="40" y="1130.3999999999996" width="445.43149999999997" height="489.00000000000006" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
-  <rect x="40" y="1130.3999999999996" width="445.43149999999997" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
-  <text x="52" y="1144.3999999999996" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">STM32F407G-DISC1 — FreeRTOS 50 Hz</text>
+  <rect x="40" y="1164.1999999999998" width="417.57008333333334" height="489.00000000000006" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="40" y="1164.1999999999998" width="417.57008333333334" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="52" y="1178.1999999999998" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">STM32F407G-DISC1 — FreeRTOS 50 Hz</text>
 </g>
-<polyline class="edge" data-from="MB" data-to="CORE" data-style="solid" data-arrow-start="true" data-arrow-end="true" data-label="USART2 921600 bps" points="421.394,1002.0999999999998 421.394,1240.1999999999996 350.27475,1240.1999999999996 350.27475,1268.1999999999996" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" marker-start="url(#arrowhead-start)" />
-<polyline class="edge" data-from="CAM" data-to="AI" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="220.54,137.8 220.54000000000002,177.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="AI" data-to="BR" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/usv/env_state" points="220.54000000000002,231.60000000000002 220.54000000000002,243.60000000000002 214.57766666666663,243.60000000000002 214.57766666666663,303.90000000000003 261.411,303.90000000000003 261.411,331.90000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="AI" data-to="MM" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/usv/env_state" points="265.484,231.60000000000002 265.484,243.60000000000002 370.2406666666666,243.60000000000002 370.2406666666666,315.90000000000003 480.995,315.90000000000003 480.995,331.90000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="BR" data-to="NAV2" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/camera_obstacles" points="330.22833333333335,385.70000000000005 330.22833333333335,397.70000000000005 346.43725,397.70000000000005 346.43725,458.00000000000006 403.75175,458.00000000000006 403.75175,486.00000000000006" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="BR" data-to="MB" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/camera/pan_cmd_deg" points="261.411,385.70000000000005 261.411,920.2999999999998 402.8977,920.2999999999998 402.8977,948.2999999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="EKF" data-to="BR" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/odom" points="548.8327333333333,231.60000000000002 548.8327333333333,243.60000000000002 440.98266666666666,243.60000000000002 440.98266666666666,303.90000000000003 330.22833333333335,303.90000000000003 330.22833333333335,331.90000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="EKF" data-to="MM" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/odom" points="585.6771333333332,231.60000000000002 585.6771333333332,243.60000000000002 570.1246666666666,243.60000000000002 570.1246666666666,303.90000000000003 538.9443333333334,303.90000000000003 538.9443333333334,331.90000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="EKF" data-to="GUID" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/odom" points="622.5215333333333,231.60000000000002 622.5215333333333,243.60000000000002 618.3833333333332,243.60000000000002 618.3833333333332,612.1 526.5646666666667,612.1 526.5646666666667,640.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="MM" data-to="NAV2" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="509.9696666666666,385.70000000000005 509.9696666666666,458.00000000000006 468.8640833333333,458.00000000000006 468.8640833333333,486.00000000000006" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="NAV2" data-to="GUID" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/plan" points="436.30791666666664,539.8000000000001 436.30791666666664,612.1 475.5313333333333,612.1 475.5313333333333,640.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="GUID" data-to="RG" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/cmd_vel_nav" points="501.048,693.9 501.048,794.1999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="RG" data-to="MB" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/cmd_vel" points="501.048,847.9999999999999 501.04799999999994,920.2999999999998 439.89029999999997,920.2999999999998 439.89029999999997,948.2999999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="MB" data-to="EKF" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/usv/imu/data, /gps/fix" points="476.88289999999995,948.2999999999998 476.88289999999995,932.2999999999998 684.9287499999999,932.2999999999998 684.9287499999999,243.60000000000002 659.3659333333333,243.60000000000002 659.3659333333333,231.60000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="MB" data-to="AI" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/usv/camera_mount_state" points="365.9051,948.2999999999998 365.9051,932.2999999999998 149.16899999999998,932.2999999999998 149.16899999999998,243.60000000000002 175.596,243.60000000000002 175.596,231.60000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="GY" data-to="CORE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="331.5095,1228.1999999999996 331.5095,1240.1999999999996 296.80925,1240.1999999999996 296.80925,1268.1999999999996" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="GPS" data-to="CORE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="141.8125,1228.1999999999996 141.8125,1240.1999999999996 243.34375,1240.1999999999996 243.34375,1268.1999999999996" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="CORE" data-to="DRV" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="296.80925,1321.9999999999995 296.80925,1341.9999999999995 375.83849999999995,1341.9999999999995 375.83849999999995,1361.9999999999995" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="DRV" data-to="K1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="375.8385,1415.7999999999997 375.8385,1455.7999999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="K1" data-to="MOT" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="351.68033333333335,1509.5999999999997 351.68033333333335,1549.5999999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="CORE" data-to="K1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="296.80925,1321.9999999999995 296.80925,1341.9999999999995 351.6803333333333,1341.9999999999995 351.6803333333333,1455.7999999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="CORE" data-to="SRV" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="296.80925,1321.9999999999995 296.80925,1341.9999999999995 177.656,1341.9999999999995 177.656,1361.9999999999995" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="MB" data-to="CORE" data-style="solid" data-arrow-start="true" data-arrow-end="true" data-label="USART2 921600 bps" points="421.394,1035.8999999999996 421.394,1273.9999999999998 365.7989166666667,1273.9999999999998 365.7989166666667,1301.9999999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" marker-start="url(#arrowhead-start)" />
+<polyline class="edge" data-from="CAM" data-to="AI" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="553.3486666666666,137.8 553.3486666666666,177.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AI" data-to="BR" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/usv/env_state" points="553.3486666666666,231.60000000000002 553.3486666666666,243.60000000000002 535.9857166666666,243.60000000000002 535.9857166666666,303.90000000000003 496.81833333333327,303.90000000000003 496.81833333333327,334.7166666666667" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AI" data-to="MM" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/usv/env_state" points="598.2926666666667,231.60000000000002 598.2926666666667,243.60000000000002 702.39655,243.60000000000002 702.39655,303.90000000000003 696.0872166666667,303.90000000000003 696.0872166666667,334.7166666666667" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="BR" data-to="NAV2" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/camera_obstacles" points="479.614,405.4166666666667 479.614,414.6 538.0043333333333,414.6 538.0043333333333,474.90000000000003 600.1833833333333,474.90000000000003 600.1833833333333,505.7166666666667" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="BR" data-to="HAT" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="I2C1 50Hz" points="410.7966666666667,405.4166666666667 410.7966666666667,414.6 402.0516666666667,414.6 402.0516666666667,505.7166666666667" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="BR" data-to="AI" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/usv/camera_mount_state" points="445.2053333333333,334.7166666666667 445.2053333333333,303.90000000000003 418.6597166666666,303.90000000000003 418.6597166666666,243.60000000000002 508.4046666666666,243.60000000000002 508.4046666666666,231.60000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="EKF" data-to="BR" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/odom" points="322.8103,231.60000000000002 322.8103,243.60000000000002 311.26033333333334,243.60000000000002 311.26033333333334,303.90000000000003 393.59233333333333,303.90000000000003 393.59233333333333,334.7166666666667" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="EKF" data-to="MM" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/odom" points="359.6547,231.60000000000002 359.6547,255.60000000000002 631.82855,255.60000000000002 631.82855,303.90000000000003 638.1378833333333,303.90000000000003 638.1378833333333,334.7166666666667" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="EKF" data-to="GUID" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/odom" points="285.96590000000003,231.60000000000002 285.96590000000003,243.60000000000002 281.26033333333334,243.60000000000002 281.26033333333334,645.9 442.4310833333333,645.9 442.4310833333333,673.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="MM" data-to="NAV2" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="667.11255,388.5166666666667 667.11255,474.90000000000003 665.2957166666666,474.90000000000003 665.2957166666666,505.7166666666667" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="NAV2" data-to="GUID" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/plan" points="632.73955,559.5166666666667 632.73955,645.9 493.46441666666664,645.9 493.46441666666664,673.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="GUID" data-to="RG" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/cmd_vel_nav" points="467.94775,727.6999999999999 467.94775,827.9999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="RG" data-to="MB" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/cmd_vel" points="467.94775,881.7999999999998 467.94775,954.0999999999998 452.22116666666665,954.0999999999998 452.22116666666665,982.0999999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="MB" data-to="EKF" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="/usv/imu/data, /gps/fix" points="390.5668333333333,982.0999999999998 390.5668333333333,954.0999999999998 214.89991666666663,954.0999999999998 214.89991666666663,243.60000000000002 249.12150000000003,243.60000000000002 249.12150000000003,231.60000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="GY" data-to="CORE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="331.5095,1261.9999999999998 331.5095,1273.9999999999998 312.33341666666666,1273.9999999999998 312.33341666666666,1301.9999999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="GPS" data-to="CORE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="141.8125,1261.9999999999998 141.8125,1273.9999999999998 258.8679166666667,1273.9999999999998 258.8679166666667,1301.9999999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="CORE" data-to="DRV" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="312.33341666666666,1355.7999999999997 312.33341666666666,1375.7999999999997 347.9770833333333,1375.7999999999997 347.9770833333333,1395.7999999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="DRV" data-to="K1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="347.9770833333334,1449.6 347.9770833333333,1489.6" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="K1" data-to="MOT" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="323.81891666666667,1543.3999999999999 323.81891666666667,1583.3999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="CORE" data-to="K1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="312.33341666666666,1355.7999999999997 312.33341666666666,1375.7999999999997 323.81891666666667,1375.7999999999997 323.81891666666667,1489.6" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
 <g class="edge-label" data-from="MB" data-to="CORE" data-label="USART2 921600 bps">
-  <rect x="364.894" y="1059.1" width="112.69000000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="421.23900000000003" y="1074.25" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">USART2 921600 bps</text>
+  <rect x="364.894" y="1092.8999999999996" width="112.69000000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="421.23900000000003" y="1108.0499999999997" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">USART2 921600 bps</text>
 </g>
 <g class="edge-label" data-from="AI" data-to="BR" data-label="/usv/env_state">
-  <rect x="170.57766666666666" y="266.6" width="87.74200000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="214.44866666666667" y="281.75" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/usv/env_state</text>
+  <rect x="491.9857166666667" y="266.6" width="87.74200000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="535.8567166666667" y="281.75" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/usv/env_state</text>
 </g>
 <g class="edge-label" data-from="AI" data-to="MM" data-label="/usv/env_state">
-  <rect x="326.2406666666666" y="266.6" width="87.74200000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="370.11166666666657" y="281.75" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/usv/env_state</text>
+  <rect x="658.39655" y="266.6" width="87.74200000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="702.26755" y="281.75" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/usv/env_state</text>
 </g>
 <g class="edge-label" data-from="BR" data-to="NAV2" data-label="/camera_obstacles">
-  <rect x="291.93725" y="420.70000000000005" width="108.53200000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="346.20325" y="435.85" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/camera_obstacles</text>
+  <rect x="483.50433333333336" y="437.6" width="108.53200000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="537.7703333333334" y="452.75" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/camera_obstacles</text>
 </g>
-<g class="edge-label" data-from="BR" data-to="MB" data-label="/camera/pan_cmd_deg">
-  <rect x="198.411" y="651.85" width="125.75800000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="261.29" y="667" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/camera/pan_cmd_deg</text>
+<g class="edge-label" data-from="BR" data-to="HAT" data-label="I2C1 50Hz">
+  <rect x="370.5516666666667" y="437.6" width="62.199999999999996" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="401.6516666666667" y="452.75" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">I2C1 50Hz</text>
+</g>
+<g class="edge-label" data-from="BR" data-to="AI" data-label="/usv/camera_mount_state">
+  <rect x="349.1597166666666" y="266.6" width="138.82600000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="418.5727166666666" y="281.75" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/usv/camera_mount_state</text>
 </g>
 <g class="edge-label" data-from="EKF" data-to="BR" data-label="/odom">
-  <rect x="417.98266666666666" y="266.6" width="45.568" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="440.76666666666665" y="281.75" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/odom</text>
+  <rect x="288.26033333333334" y="266.6" width="45.568" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="311.0443333333333" y="281.75" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/odom</text>
 </g>
 <g class="edge-label" data-from="EKF" data-to="MM" data-label="/odom">
-  <rect x="547.1246666666666" y="266.6" width="45.568" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="569.9086666666666" y="281.75" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/odom</text>
+  <rect x="608.8285500000001" y="266.6" width="45.568" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="631.61255" y="281.75" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/odom</text>
 </g>
 <g class="edge-label" data-from="EKF" data-to="GUID" data-label="/odom">
-  <rect x="595.3833333333332" y="420.70000000000005" width="45.568" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="618.1673333333332" y="435.85" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/odom</text>
+  <rect x="258.26033333333334" y="437.6" width="45.568" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="281.0443333333333" y="452.75" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/odom</text>
 </g>
 <g class="edge-label" data-from="NAV2" data-to="GUID" data-label="/plan">
-  <rect x="415.80791666666664" y="574.8000000000001" width="40.816" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="436.21591666666666" y="589.95" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/plan</text>
+  <rect x="612.2395499999999" y="608.6" width="40.816" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="632.6475499999999" y="623.75" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/plan</text>
 </g>
 <g class="edge-label" data-from="GUID" data-to="RG" data-label="/cmd_vel_nav">
-  <rect x="459.04799999999994" y="728.9" width="83.58400000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="500.84" y="744.05" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/cmd_vel_nav</text>
+  <rect x="425.94775" y="762.6999999999999" width="83.58400000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="467.73975" y="777.8499999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/cmd_vel_nav</text>
 </g>
 <g class="edge-label" data-from="RG" data-to="MB" data-label="/cmd_vel">
-  <rect x="471.04799999999994" y="882.9999999999999" width="59.824000000000005" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="500.9599999999999" y="898.1499999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/cmd_vel</text>
+  <rect x="437.94775" y="916.7999999999998" width="59.824000000000005" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="467.85974999999996" y="931.9499999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/cmd_vel</text>
 </g>
 <g class="edge-label" data-from="MB" data-to="EKF" data-label="/usv/imu/data, /gps/fix">
-  <rect x="625.4287499999999" y="574.8000000000001" width="118.63000000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="684.74375" y="589.95" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/usv/imu/data, /gps/fix</text>
-</g>
-<g class="edge-label" data-from="MB" data-to="AI" data-label="/usv/camera_mount_state">
-  <rect x="79.66899999999998" y="574.8000000000001" width="138.82600000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="149.082" y="589.95" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/usv/camera_mount_state</text>
+  <rect x="155.39991666666663" y="608.6" width="118.63000000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="214.71491666666662" y="623.75" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">/usv/imu/data, /gps/fix</text>
 </g>
 <g class="node" data-id="CAM" data-label="Pi Cam 3 (IMX708)
 HFOV 66°, cam_z=0.163m" data-shape="rectangle">
-  <rect x="125.46500000000003" y="84" width="190.14999999999995" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="220.54000000000002" y="110.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="220.54000000000002" dy="-3.9000000000000012">Pi Cam 3 (IMX708)</tspan><tspan x="220.54000000000002" dy="16.900000000000002">HFOV 66°, cam_z=0.163m</tspan></text>
+  <rect x="458.27366666666666" y="84" width="190.14999999999995" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="553.3486666666666" y="110.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="553.3486666666666" dy="-3.9000000000000012">Pi Cam 3 (IMX708)</tspan><tspan x="553.3486666666666" dy="16.900000000000002">HFOV 66°, cam_z=0.163m</tspan></text>
 </g>
 <g class="node" data-id="AI" data-label="AI Perception Node
 YOLO26n + DDRNet23s" data-shape="rectangle">
-  <rect x="130.65200000000004" y="177.8" width="179.77599999999995" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="220.54000000000002" y="204.70000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="220.54000000000002" dy="-3.9000000000000012">AI Perception Node</tspan><tspan x="220.54000000000002" dy="16.900000000000002">YOLO26n + DDRNet23s</tspan></text>
+  <rect x="463.46066666666667" y="177.8" width="179.77599999999995" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="553.3486666666666" y="204.70000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="553.3486666666666" dy="-3.9000000000000012">AI Perception Node</tspan><tspan x="553.3486666666666" dy="16.900000000000002">YOLO26n + DDRNet23s</tspan></text>
 </g>
 <g class="node" data-id="BR" data-label="CameraPanBridgeNode
-cam_x=0.14m, Shadow 0.60m" data-shape="rectangle">
-  <rect x="192.59366666666668" y="331.90000000000003" width="206.45199999999994" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="295.81966666666665" y="358.8" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="295.81966666666665" dy="-3.9000000000000012">CameraPanBridgeNode</tspan><tspan x="295.81966666666665" dy="16.900000000000002">cam_x=0.14m, Shadow 0.60m</tspan></text>
+cam_x=0.14m, Shadow 0.60m
+PCA9685 @ I2C1 (0x40)" data-shape="rectangle">
+  <rect x="341.97933333333333" y="334.7166666666667" width="206.45199999999994" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="445.20533333333333" y="370.0666666666667" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="445.20533333333333" dy="-12.350000000000001">CameraPanBridgeNode</tspan><tspan x="445.20533333333333" dy="16.900000000000002">cam_x=0.14m, Shadow 0.60m</tspan><tspan x="445.20533333333333" dy="16.900000000000002">PCA9685 @ I2C1 (0x40)</tspan></text>
+</g>
+<g class="node" data-id="HAT" data-label="Waveshare Pan-Tilt HAT
+MG90S Pan CH0 (±85°)
+SG90 Tilt CH1 (locked 0°)" data-shape="rectangle">
+  <rect x="308.45866666666666" y="505.7166666666667" width="187.18599999999998" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="402.0516666666666" y="541.0666666666667" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="402.0516666666666" dy="-12.350000000000001">Waveshare Pan-Tilt HAT</tspan><tspan x="402.0516666666666" dy="16.900000000000002">MG90S Pan CH0 (±85°)</tspan><tspan x="402.0516666666666" dy="16.900000000000002">SG90 Tilt CH1 (locked 0°)</tspan></text>
 </g>
 <g class="node" data-id="EKF" data-label="EKF + navsat_transform
 /odom &amp; TF" data-shape="rectangle">
-  <rect x="511.9883333333333" y="177.8" width="184.22199999999998" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="604.0993333333333" y="204.70000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="604.0993333333333" dy="-3.9000000000000012">EKF + navsat_transform</tspan><tspan x="604.0993333333333" dy="16.900000000000002">/odom &amp; TF</tspan></text>
+  <rect x="212.27710000000002" y="177.8" width="184.22199999999998" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="304.3881" y="204.70000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="304.3881" dy="-3.9000000000000012">EKF + navsat_transform</tspan><tspan x="304.3881" dy="16.900000000000002">/odom &amp; TF</tspan></text>
 </g>
 <g class="node" data-id="MM" data-label="MissionManagerNode
 C* + 2-Tier IACO" data-shape="rectangle">
-  <rect x="423.04566666666665" y="331.90000000000003" width="173.84799999999998" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="509.9696666666666" y="358.8" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="509.9696666666666" dy="-3.9000000000000012">MissionManagerNode</tspan><tspan x="509.9696666666666" dy="16.900000000000002">C* + 2-Tier IACO</tspan></text>
+  <rect x="580.1885500000001" y="334.7166666666667" width="173.84799999999998" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="667.11255" y="361.6166666666667" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="667.11255" dy="-3.9000000000000012">MissionManagerNode</tspan><tspan x="667.11255" dy="16.900000000000002">C* + 2-Tier IACO</tspan></text>
 </g>
 <g class="node" data-id="NAV2" data-label="Nav2 Stack
 SmacHybrid + Costmap 2D" data-shape="rectangle">
-  <rect x="338.63941666666665" y="486.00000000000006" width="195.337" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="436.30791666666664" y="512.9000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="436.30791666666664" dy="-3.9000000000000012">Nav2 Stack</tspan><tspan x="436.30791666666664" dy="16.900000000000002">SmacHybrid + Costmap 2D</tspan></text>
+  <rect x="535.07105" y="505.7166666666667" width="195.337" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="632.73955" y="532.6166666666667" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="632.73955" dy="-3.9000000000000012">Nav2 Stack</tspan><tspan x="632.73955" dy="16.900000000000002">SmacHybrid + Costmap 2D</tspan></text>
 </g>
 <g class="node" data-id="GUID" data-label="GuidanceLawCore
 ILOS / MRPP / VS" data-shape="rectangle">
-  <rect x="424.498" y="640.1" width="153.09999999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="501.048" y="667" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="501.048" dy="-3.9000000000000012">GuidanceLawCore</tspan><tspan x="501.048" dy="16.900000000000002">ILOS / MRPP / VS</tspan></text>
+  <rect x="391.39775" y="673.9" width="153.09999999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="467.9477499999999" y="700.8" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="467.9477499999999" dy="-3.9000000000000012">GuidanceLawCore</tspan><tspan x="467.9477499999999" dy="16.900000000000002">ILOS / MRPP / VS</tspan></text>
 </g>
 <g class="node" data-id="RG" data-label="ReverseGate
 T_fresh=18s, occ&lt;99" data-shape="rectangle">
-  <rect x="418.9405" y="794.1999999999999" width="164.21499999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="501.048" y="821.0999999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="501.048" dy="-3.9000000000000012">ReverseGate</tspan><tspan x="501.048" dy="16.900000000000002">T_fresh=18s, occ&lt;99</tspan></text>
+  <rect x="385.84024999999997" y="827.9999999999999" width="164.21499999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="467.9477499999999" y="854.8999999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="467.9477499999999" dy="-3.9000000000000012">ReverseGate</tspan><tspan x="467.9477499999999" dy="16.900000000000002">T_fresh=18s, occ&lt;99</tspan></text>
 </g>
 <g class="node" data-id="MB" data-label="Stm32MavlinkBridge
 MAVLink 2 (NED↔ENU)" data-shape="rectangle">
-  <rect x="328.9125" y="948.2999999999998" width="184.96299999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="421.394" y="975.1999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="421.394" dy="-3.9000000000000012">Stm32MavlinkBridge</tspan><tspan x="421.394" dy="16.900000000000002">MAVLink 2 (NED↔ENU)</tspan></text>
+  <rect x="328.9125" y="982.0999999999998" width="184.96299999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="421.394" y="1008.9999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="421.394" dy="-3.9000000000000012">Stm32MavlinkBridge</tspan><tspan x="421.394" dy="16.900000000000002">MAVLink 2 (NED↔ENU)</tspan></text>
 </g>
 <g class="node" data-id="GY" data-label="GY-85 9-DOF IMU
 I2C2 100kHz (PB10/11)" data-shape="rectangle">
-  <rect x="251.625" y="1174.3999999999996" width="159.769" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="331.5095" y="1201.2999999999997" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="331.5095" dy="-3.9000000000000012">GY-85 9-DOF IMU</tspan><tspan x="331.5095" dy="16.900000000000002">I2C2 100kHz (PB10/11)</tspan></text>
+  <rect x="251.625" y="1208.1999999999998" width="159.769" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="331.5095" y="1235.1" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="331.5095" dy="-3.9000000000000012">GY-85 9-DOF IMU</tspan><tspan x="331.5095" dy="16.900000000000002">I2C2 100kHz (PB10/11)</tspan></text>
 </g>
 <g class="node" data-id="GPS" data-label="u-blox NEO-M8N
 USART3 9600 (PD8/9)" data-shape="rectangle">
-  <rect x="56" y="1174.3999999999996" width="171.62499999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="141.8125" y="1201.2999999999997" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="141.8125" dy="-3.9000000000000012">u-blox NEO-M8N</tspan><tspan x="141.8125" dy="16.900000000000002">USART3 9600 (PD8/9)</tspan></text>
+  <rect x="56" y="1208.1999999999998" width="171.62499999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="141.8125" y="1235.1" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="141.8125" dy="-3.9000000000000012">u-blox NEO-M8N</tspan><tspan x="141.8125" dy="16.900000000000002">USART3 9600 (PD8/9)</tspan></text>
 </g>
 <g class="node" data-id="CORE" data-label="STM32F407VGT6
 AHRS + Diff-Mix + WDG 300ms" data-shape="rectangle">
-  <rect x="189.87825" y="1268.1999999999996" width="213.862" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="296.80925" y="1295.0999999999997" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="296.80925" dy="-3.9000000000000012">STM32F407VGT6</tspan><tspan x="296.80925" dy="16.900000000000002">AHRS + Diff-Mix + WDG 300ms</tspan></text>
+  <rect x="205.40241666666668" y="1301.9999999999998" width="213.862" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="312.33341666666666" y="1328.8999999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="312.33341666666666" dy="-3.9000000000000012">STM32F407VGT6</tspan><tspan x="312.33341666666666" dy="16.900000000000002">AHRS + Diff-Mix + WDG 300ms</tspan></text>
 </g>
 <g class="node" data-id="DRV" data-label="2x BTS7960 (TIM1 16kHz)
 PE7 BTS_EN" data-shape="rectangle">
-  <rect x="282.2455" y="1361.9999999999995" width="187.18599999999998" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="375.83849999999995" y="1388.8999999999996" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="375.83849999999995" dy="-3.9000000000000012">2x BTS7960 (TIM1 16kHz)</tspan><tspan x="375.83849999999995" dy="16.900000000000002">PE7 BTS_EN</tspan></text>
+  <rect x="254.38408333333336" y="1395.7999999999997" width="187.18599999999998" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="347.9770833333333" y="1422.6999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="347.9770833333333" dy="-3.9000000000000012">2x BTS7960 (TIM1 16kHz)</tspan><tspan x="347.9770833333333" dy="16.900000000000002">PE7 BTS_EN</tspan></text>
 </g>
 <g class="node" data-id="K1" data-label="Relay K1 (PD0..3)
 NC=RC / NO=Auto" data-shape="rectangle">
-  <rect x="279.2058333333333" y="1455.7999999999997" width="144.94899999999998" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="351.6803333333333" y="1482.6999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="351.6803333333333" dy="-3.9000000000000012">Relay K1 (PD0..3)</tspan><tspan x="351.6803333333333" dy="16.900000000000002">NC=RC / NO=Auto</tspan></text>
+  <rect x="251.3444166666667" y="1489.6" width="144.94899999999998" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="323.81891666666667" y="1516.5" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="323.81891666666667" dy="-3.9000000000000012">Relay K1 (PD0..3)</tspan><tspan x="323.81891666666667" dy="16.900000000000002">NC=RC / NO=Auto</tspan></text>
 </g>
 <g class="node" data-id="MOT" data-label="2x RS-390 Motors
 (2S 7.4V Battery)" data-shape="rectangle">
-  <rect x="278.09433333333334" y="1549.5999999999997" width="147.17200000000003" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="351.68033333333335" y="1576.4999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="351.68033333333335" dy="-3.9000000000000012">2x RS-390 Motors</tspan><tspan x="351.68033333333335" dy="16.900000000000002">(2S 7.4V Battery)</tspan></text>
-</g>
-<g class="node" data-id="SRV" data-label="Pan-Tilt Servo B0283
-TIM3 50Hz (±85°)" data-shape="rectangle">
-  <rect x="94.0665" y="1361.9999999999995" width="167.179" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="177.656" y="1388.8999999999996" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="177.656" dy="-3.9000000000000012">Pan-Tilt Servo B0283</tspan><tspan x="177.656" dy="16.900000000000002">TIM3 50Hz (±85°)</tspan></text>
+  <rect x="250.23291666666665" y="1583.3999999999999" width="147.17200000000003" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="323.81891666666667" y="1610.3" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="323.81891666666667" dy="-3.9000000000000012">2x RS-390 Motors</tspan><tspan x="323.81891666666667" dy="16.900000000000002">(2S 7.4V Battery)</tspan></text>
 </g>
 </svg>

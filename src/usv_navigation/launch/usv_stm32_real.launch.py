@@ -88,7 +88,8 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument('ekf_params_file', default_value=default_ekf),
         DeclareLaunchArgument('params_file', default_value=default_nav2),
 
-        # 1. Cầu nối MAVLink 2 xuống STM32F407G-DISC1 (Motor BTS7960 + IMU/La bàn + Relay + Servo)
+        # 1. Cầu nối MAVLink 2 xuống STM32F407G-DISC1 (Motor BTS7960 + IMU/La bàn + GPS USART3 + Relay)
+        #    publish_mount_state=False vì MountPoseState do Waveshare Pan-Tilt HAT (PCA9685) trên Pi 5 phát.
         Node(
             package='usv_navigation',
             executable='stm32_mavlink_bridge',
@@ -98,6 +99,7 @@ def generate_launch_description() -> LaunchDescription:
                 'port': stm32_port,
                 'baud': stm32_baud,
                 'force_dry_run': force_dry_run,
+                'publish_mount_state': False,
             }],
         ),
 
@@ -157,13 +159,29 @@ def generate_launch_description() -> LaunchDescription:
             condition=IfCondition(use_ekf_gps),
         ),
 
-        # 4. Cầu nối tri nhận Camera AI (contour bờ/vật cản + bóng che + cổng đi lùi)
+        # 4. Cầu nối tri nhận Camera AI + Điều khiển Waveshare Pan-Tilt HAT (PCA9685 @ I2C1 0x40)
+        #    MG90S (CH0) xoay ngang ±85° (slew 90°/s); SG90 (CH1) khóa cứng 0°.
         Node(
             package='usv_navigation',
             executable='camera_pan_bridge',
             name='camera_pan_bridge',
             output='screen',
-            parameters=[params_file, {'use_sim_time': False}],
+            parameters=[
+                params_file,
+                {
+                    'use_sim_time': False,
+                    'external_mount_driver': False,
+                    'pan_driver_mode': 'pca9685',
+                    'pca9685_bus': 1,
+                    'pca9685_address': 0x40,
+                    'pca9685_pan_channel': 0,
+                    'pca9685_tilt_channel': 1,
+                    'pca9685_tilt_fixed_deg': 0.0,
+                    'max_pan_speed_rad_s': 1.5708,
+                    'publish_camera_tf': True,
+                    'force_dry_run': force_dry_run,
+                },
+            ],
             condition=IfCondition(enable_camera_bridge),
         ),
 

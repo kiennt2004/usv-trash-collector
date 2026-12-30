@@ -172,13 +172,13 @@
             <option value="GPS_RX">GPS_RX (STM32 PD8 USART3_TX → NEO-M8N RX)</option>
             <option value="I2C2_SCL">I2C2_SCL (PB10)</option>
             <option value="I2C2_SDA">I2C2_SDA (PB11)</option>
-            <option value="TIM3_CH3">TIM3_CH3 (PB0)</option>
-            <option value="TIM3_CH4">TIM3_CH4 (PB1)</option>
+            <option value="TIM3_CH3">PCA9685_CH0 (MG90S Pan ±85°)</option>
+            <option value="TIM3_CH4">PCA9685_CH1 (SG90 Tilt locked 0°)</option>
             <option value="CSI_FPC">CSI_FPC_500MM</option>
             <option value="+7V4_BOAT">+7V4_BOAT (Pin 2S gốc thuyền)</option>
             <option value="+12V_EXT">+12V_EXT (Pin 3S ngoài)</option>
             <option value="+5V1_SYS">+5V1_SYS</option>
-            <option value="+4V7_SERVO">+4V7_SERVO</option>
+            <option value="+4V7_SERVO">+5V0_SERVO</option>
             <option value="+3V3">+3V3</option>
             <option value="GND">GND</option>
           </select>
@@ -311,7 +311,7 @@
                 <line x1="0" y1="0" x2="32" y2="0" stroke="var(--wire-pwr)" stroke-width="2" />
                 <line x1="32" y1="0" x2="32" y2="-16" stroke="var(--wire-pwr)" stroke-width="2" />
                 <line x1="12" y1="-16" x2="52" y2="-16" stroke="var(--wire-pwr)" stroke-width="2.4" />
-                <text x="32" y="-23" fill="var(--wire-pwr)">+4V7_SERVO</text>
+                <text x="32" y="-23" fill="var(--wire-pwr)">+5V0_SERVO</text>
               </g>
               <g class="net-el" data-net="GND" transform="translate(365,264)">
                 <line x1="0" y1="0" x2="0" y2="12" stroke="var(--wire-gnd)" stroke-width="1.6" />
@@ -382,11 +382,11 @@
                 <line x1="0" y1="0" x2="0" y2="8" stroke="var(--wire-gnd)" stroke-width="1.6" />
                 <polygon points="-7,8 7,8 0,15" fill="none" stroke="var(--wire-gnd)" stroke-width="1.5" />
               </g>
-              <!-- Servo GH-S37D (+4V7_SERVO centered at x=1267) -->
+              <!-- Servo MG90S/SG90 (+5V0_SERVO centered at x=1267) -->
               <g class="net-el" data-net="+4V7_SERVO" transform="translate(1267,790)">
                 <line x1="0" y1="0" x2="0" y2="-16" stroke="var(--wire-pwr)" stroke-width="2" />
                 <line x1="-22" y1="-16" x2="22" y2="-16" stroke="var(--wire-pwr)" stroke-width="2.4" />
-                <text x="0" y="-22" fill="var(--wire-pwr)" font-size="9">+4V7_SERVO</text>
+                <text x="0" y="-22" fill="var(--wire-pwr)" font-size="9">+5V0_SERVO</text>
               </g>
             </g>
 
@@ -424,8 +424,8 @@
               <text x="0" y="-7" fill="var(--designator)" font-size="11.5" font-weight="700">U7</text>
               <rect class="comp-body" x="0" y="0" width="150" height="66" fill="var(--ic-fill)" stroke="var(--ic-stroke)" stroke-width="1.8" />
               <text x="75" y="25" fill="var(--pin-text)" font-size="11.5" font-weight="700" text-anchor="middle">XL4015 #2</text>
-              <text x="75" y="42" fill="var(--comment)" font-size="10.5" font-weight="700" text-anchor="middle">12V → 4.70–4.80V!</text>
-              <text x="75" y="56" fill="var(--pin-text)" font-size="9" text-anchor="middle">GH-S37D Servo Rail</text>
+              <text x="75" y="42" fill="var(--comment)" font-size="10.5" font-weight="700" text-anchor="middle">12V → 5.0V (Servo)</text>
+              <text x="75" y="56" fill="var(--pin-text)" font-size="9" text-anchor="middle">MG90S / SG90 Rail</text>
             </g>
 
             <!-- U1 Raspberry Pi 5 -->
@@ -501,8 +501,8 @@
                 <text x="222" y="226">PE14 / TIM1_CH4</text>
                 <text x="222" y="256">PE7 / BTS_EN</text>
                 <line x1="0" y1="270" x2="230" y2="270" stroke="var(--ic-stroke)" stroke-width="0.6" stroke-dasharray="3 3" />
-                <text x="222" y="302">PB0 / TIM3_CH3</text>
-                <text x="222" y="338">PB1 / TIM3_CH4</text>
+                <text x="222" y="302">PB0 (NC - moved to HAT)</text>
+                <text x="222" y="338">PB1 (NC - moved to HAT)</text>
                 <line x1="0" y1="370" x2="230" y2="370" stroke="var(--ic-stroke)" stroke-width="0.6" stroke-dasharray="3 3" />
                 <text x="222" y="408">PD0 / RELAY_CH1</text>
                 <text x="222" y="444">PD1 / RELAY_CH2</text>
@@ -619,21 +619,21 @@
               </g>
             </g>
 
-            <!-- SV1 GH-S37D (Pan CH3) -->
+            <!-- SV1 MG90S (Pan PCA9685 CH0) -->
             <g class="comp-group" data-id="SV1" transform="translate(1188,790)">
               <text x="0" y="-6" fill="var(--designator)" font-size="11.5" font-weight="700">SV1</text>
               <rect class="comp-body" x="0" y="0" width="158" height="64" fill="var(--ic-fill)" stroke="var(--ic-stroke)" stroke-width="1.8" />
-              <text x="79" y="22" fill="var(--pin-text)" font-size="11.5" font-weight="700" text-anchor="middle">GH-S37D (CH3)</text>
-              <text x="79" y="38" fill="var(--comment)" font-size="9.5" text-anchor="middle">PB0 • Pan ±85°</text>
+              <text x="79" y="22" fill="var(--pin-text)" font-size="11.2" font-weight="700" text-anchor="middle">MG90S Pan (CH0)</text>
+              <text x="79" y="38" fill="var(--comment)" font-size="9.5" text-anchor="middle">PCA9685 • ±85° (90°/s)</text>
               <text x="79" y="53" fill="var(--pin-text)" font-size="9" text-anchor="middle">556–2444 µs @ 50Hz</text>
             </g>
 
-            <!-- SV2 Tilt Servo (CH4) -->
+            <!-- SV2 SG90 Tilt (PCA9685 CH1, locked 0°) -->
             <g class="comp-group" data-id="SV2" transform="translate(1188,868)">
               <text x="0" y="-4" fill="var(--designator)" font-size="10.5" font-weight="700">SV2</text>
               <rect class="comp-body" x="0" y="0" width="158" height="44" fill="var(--ic-fill)" stroke="var(--ic-stroke)" stroke-width="1.6" />
-              <text x="79" y="19" fill="var(--pin-text)" font-size="10.5" font-weight="700" text-anchor="middle">Tilt Servo (CH4)</text>
-              <text x="79" y="34" fill="var(--comment)" font-size="9" text-anchor="middle">PB1 • ±85° (556–2444µs)</text>
+              <text x="79" y="19" fill="var(--pin-text)" font-size="10.2" font-weight="700" text-anchor="middle">SG90 Tilt (CH1 • 0°)</text>
+              <text x="79" y="34" fill="var(--comment)" font-size="8.6" text-anchor="middle">Khóa cứng 0° (1500 µs)</text>
             </g>
 
             <!-- CAM1 Pi Cam 3 (IMX708) + B0283 -->
@@ -641,7 +641,7 @@
               <text x="0" y="-7" fill="var(--designator)" font-size="11.5" font-weight="700">CAM1</text>
               <rect class="comp-body" x="0" y="0" width="156" height="80" fill="var(--ic-fill)" stroke="var(--ic-stroke)" stroke-width="1.8" />
               <text x="78" y="29" fill="var(--pin-text)" font-size="11" font-weight="700" text-anchor="middle">Pi Cam 3 (IMX708)</text>
-              <text x="78" y="47" fill="var(--comment)" font-size="9.5" text-anchor="middle">Khung Pan-Tilt B0283</text>
+              <text x="78" y="47" fill="var(--comment)" font-size="9.5" text-anchor="middle">Waveshare Pan-Tilt HAT</text>
               <text x="78" y="64" fill="var(--pin-text)" font-size="9" text-anchor="middle">FPC 500mm → Pi 5</text>
             </g>
 
@@ -837,8 +837,8 @@
       { x: 1469, y: 698, dir: "right", net: "BTS_R_MN", text: "BTS_R_M− (U5)", stub: 14, width: 118 },
 
       // Servo & Camera
-      { x: 1188, y: 822, dir: "left", net: "TIM3_CH3", text: "TIM3_CH3", stub: 14, width: 78 },
-      { x: 1188, y: 890, dir: "left", net: "TIM3_CH4", text: "TIM3_CH4", stub: 14, width: 78 },
+      { x: 1188, y: 822, dir: "left", net: "TIM3_CH3", text: "PCA9685_CH0", stub: 14, width: 88 },
+      { x: 1188, y: 890, dir: "left", net: "TIM3_CH4", text: "PCA9685_CH1", stub: 14, width: 88 },
       { x: 1492, y: 842, dir: "left", net: "CSI_FPC", text: "CSI_FPC", stub: 14, width: 72, isBus: true }
     ];
 
@@ -860,13 +860,13 @@
       GPS1: { designator: "GPS1", name: "u-blox NEO-M8N", value: "GNSS GPS+GLONASS • 9600 bps", source: "usv_stm32_fw/App/Src/usv_gps.c + stm32_mavlink_bridge_node.py", notes: "Kết nối thẳng vào STM32F407G-DISC1 qua USART3 (PD8=TX, PD9=RX, 9600 bps, NVIC Global Interrupt). STM32 parse NMEA $GNGGA/$GNRMC có kiểm tra checksum XOR và gửi MAVLink GPS_RAW_INT 5 Hz lên Pi 5 để stm32_mavlink_bridge_node xuất /gps/fix và /gps/status.", pins: ["VCC → +5V (NEO-M8N có LDO 3.3V onboard)", "GND → GND (STM32)", "TX → PD9 (USART3_RX)", "RX ← PD8 (USART3_TX)"] },
       M1: { designator: "M1", name: "Motor RS-390 (Left)", value: "7.4V Brushed DC", source: "usv_motor_math.h", notes: "Nhận nguồn từ tiếp điểm chung K1 COM1/COM2 (tự chuyển giữa RC1 ở NC và U4 BTS7960 ở NO). Tháo chân vịt khi bench test.", pins: ["+ ← K1 COM1 (M1+)", "− ← K1 COM2 (M1−)"] },
       M2: { designator: "M2", name: "Motor RS-390 (Right)", value: "7.4V Brushed DC", source: "usv_motor_math.h", notes: "Nhận nguồn từ tiếp điểm chung K1 COM3/COM4 (tự chuyển giữa RC1 ở NC và U5 BTS7960 ở NO). Tháo chân vịt khi bench test.", pins: ["+ ← K1 COM3 (M2+)", "− ← K1 COM4 (M2−)"] },
-      SV1: { designator: "SV1", name: "Servo GH-S37D (Pan)", value: "PB0 / TIM3_CH3", source: "usv_config.h + usv_actuators.c", notes: "Nguồn 4.70–4.80V từ U7. Dải xung 556–2444 µs tương ứng ±85°, giới hạn tốc độ slew 20 µs/20 ms (90°/s) bảo vệ cáp FFC 500 mm.", pins: ["VCC → +4V7_SERVO", "GND → GND", "SIG ← TIM3_CH3 (PB0)"] },
-      SV2: { designator: "SV2", name: "Tilt Servo (CH4)", value: "PB1 / TIM3_CH4", source: "usv_config.h + usv_actuators.c", notes: "50 Hz, dải xung 556–2444 µs tương ứng ±85°, giới hạn tốc độ slew 90°/s trên MCU.", pins: ["VCC → +4V7_SERVO", "GND → GND", "SIG ← TIM3_CH4 (PB1)"] },
-      CAM1: { designator: "CAM1", name: "Pi Camera Module 3 (IMX708) + B0283", value: "CSI FPC 500mm", source: "usv-ros2.md + bench_test_core_disc1.py", notes: "Cảm biến ảnh Pi Camera Module 3 (Sony IMX708, HFOV 66°) gắn trên khung cơ khí Pan-Tilt Arducam B0283. Giữ độ chùng cáp FPC 500 mm khi quay ±85°.", pins: ["CSI ↔ CSI_FPC_500MM"] },
+      SV1: { designator: "SV1", name: "Servo MG90S (Pan - xoay ngang)", value: "PCA9685 CH0 (I2C1 0x40)", source: "pca9685_driver.py + camera_pan_bridge_node.py", notes: "Lắp trên Waveshare Pan-Tilt HAT cắm thẳng Raspberry Pi 5 (I2C1 GPIO2/3). Bánh răng kim loại, nguồn 5.0V (khuyến nghị tách sang U7 XL4015 tránh sụt áp Pi 5). Dải xung 556–2444 µs (±85°), giới hạn slew 90°/s bảo vệ cáp FFC 500 mm.", pins: ["VCC → +5V0_SERVO (hoặc HAT 5V)", "GND → GND", "SIG ← PCA9685 CH0"] },
+      SV2: { designator: "SV2", name: "Servo SG90 (Tilt - xoay dọc)", value: "PCA9685 CH1 (KHÓA CỨNG 0°)", source: "pca9685_driver.py + usv_stm32_real.launch.py", notes: "Lắp cố định cơ khí trên khung Pan-Tilt để giữ camera nằm ngang; phần mềm PCA9685 luôn khóa cứng kênh CH1 ở 0° (1500 µs).", pins: ["VCC → +5V0_SERVO (hoặc HAT 5V)", "GND → GND", "SIG ← PCA9685 CH1 (1500 µs cố định)"] },
+      CAM1: { designator: "CAM1", name: "Pi Camera Module 3 (IMX708) + Waveshare Pan-Tilt HAT", value: "PCA9685 0x40 + TSL2581FN 0x39", source: "pca9685_driver.py + usv-ros2.md", notes: "Cảm biến ảnh Pi Camera Module 3 (IMX708, HFOV 66°) gắn trên Waveshare Pan-Tilt HAT cắm trực tiếp 40-pin GPIO Pi 5 (I2C1). Giữ độ chùng cáp FPC 500 mm khi xoay ngang ±85°.", pins: ["CSI ↔ CSI_FPC_500MM", "I2C1 ↔ GPIO2 (SDA) / GPIO3 (SCL)"] },
       BT1: { designator: "BT1", name: "Pin 2S 7.4V (Nguồn gốc thuyền)", value: "6.6–8.4V DC", source: "User Hardware Spec", notes: "Cấp riêng cho công suất động cơ: mạch gốc RC1 (→ K1 NC) và 2 cầu H BTS7960 U4/U5 (→ K1 NO). Khớp trực tiếp với MOTOR_MAX_DUTY_SCALE = 0.98f.", pins: ["V+ → +7V4_BOAT", "V− → GND"] },
-      BT2: { designator: "BT2", name: "Pin 3S 12V (Nguồn ngoài)", value: "11.1–12.6V DC", source: "User Hardware Spec", notes: "Tách riêng khỏi nguồn động cơ để tránh sụt áp làm reset Raspberry Pi 5 / STM32. Chỉ nuôi Buck U6 (NM03044 12A → 5.1V) và U7 (XL4015 → 4.70–4.80V).", pins: ["V+ → +12V_EXT", "V− → GND"] },
+      BT2: { designator: "BT2", name: "Pin 3S 12V (Nguồn ngoài)", value: "11.1–12.6V DC", source: "User Hardware Spec", notes: "Tách riêng khỏi nguồn động cơ để tránh sụt áp làm reset Raspberry Pi 5 / STM32. Nuôi Buck U6 (NM03044 12A → 5.1V) và U7 (XL4015 → 5.0V cho servo MG90S/SG90).", pins: ["V+ → +12V_EXT", "V− → GND"] },
       U6: { designator: "U6", name: "Module Buck DC 12A (NM03044)", value: "5–32V → 5.1V / 12A", source: "Dual Power Spec (NM03044, China)", notes: "Module hạ áp DC 12A (mã NM03044, xuất xứ Trung Quốc, kích thước 63×52×23 mm, có biến trở chỉnh dòng và bảo vệ ngắn mạch). Hạ áp từ pin 3S 12V cấp nguồn 5.1V cho Pi 5, STM32F407G-DISC1, GPS1 và cuộn hút relay K1 (DC+).", pins: ["IN+ → +12V_EXT", "IN− → GND", "OUT+ → +5V1_SYS", "OUT− → GND"] },
-      U7: { designator: "U7", name: "XL4015 #2 (4.75V)", value: "12V → 4.70–4.80V!", source: "usv_core.h:17-20", notes: "Bắt buộc đo 4.70–4.80V trước khi cắm servo GH-S37D.", pins: ["IN+ → +12V_EXT", "OUT+ → +4V7_SERVO"] }
+      U7: { designator: "U7", name: "XL4015 #2 (5.0V Servo)", value: "12V → 5.0V", source: "Waveshare Pan-Tilt HAT spec", notes: "Tách nguồn 5.0V riêng cho 2 servo MG90S/SG90 (nếu cắm chung rail 5V trên HAT thì theo dõi vcgencmd get_throttled trên Pi 5).", pins: ["IN+ → +12V_EXT", "OUT+ → +5V0_SERVO"] }
     };
 
     const svg = document.getElementById("sch-svg");

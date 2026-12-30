@@ -407,10 +407,16 @@ class Stm32MavlinkBridgeNode(Node):  # type: ignore[misc]
                 self.master = None
                 self.dry_run = True
 
+        self.declare_parameter("publish_mount_state", True)
+        self.publish_mount_state = bool(self.get_parameter("publish_mount_state").value)
         self.imu_pub = self.create_publisher(Imu, "/usv/imu/data", 20)
         self.gps_fix_pub = self.create_publisher(NavSatFix, "/gps/fix", 10)
         self.gps_status_pub = self.create_publisher(String, "/gps/status", 10)
-        self.mount_pub = self.create_publisher(MountPoseState, "/usv/camera_mount_state", 20)
+        self.mount_pub = (
+            self.create_publisher(MountPoseState, "/usv/camera_mount_state", 20)
+            if self.publish_mount_state
+            else None
+        )
         self.vel_est_pub = self.create_publisher(
             TwistWithCovarianceStamped, "/usv/stm32/vel_est", 20
         )
@@ -539,29 +545,30 @@ class Stm32MavlinkBridgeNode(Node):  # type: ignore[misc]
                 self.get_logger().warn(f"Lỗi gửi MANUAL_CONTROL: {exc}")
 
         now_msg = self.get_clock().now().to_msg()
-        # Phát duy nhất nguồn chân lý /usv/camera_mount_state + TF base_link -> camera_link
-        mount_msg = MountPoseState()
-        mount_msg.header.stamp = now_msg
-        mount_msg.header.frame_id = "camera_link"
-        mount_msg.roll_rad = float(self.core.last_roll_rad)
-        mount_msg.pitch_rad = float(self.core.last_pitch_rad)
-        mount_msg.pan_angle_rad = float(pkt.pan_rad_est)
-        mount_msg.is_pan_moving = bool(pkt.is_pan_moving)
-        self.mount_pub.publish(mount_msg)
+        if self.publish_mount_state and self.mount_pub is not None:
+            # Phát nguồn chân lý /usv/camera_mount_state + TF base_link -> camera_link (khi không dùng PCA9685 HAT)
+            mount_msg = MountPoseState()
+            mount_msg.header.stamp = now_msg
+            mount_msg.header.frame_id = "camera_link"
+            mount_msg.roll_rad = float(self.core.last_roll_rad)
+            mount_msg.pitch_rad = float(self.core.last_pitch_rad)
+            mount_msg.pan_angle_rad = float(pkt.pan_rad_est)
+            mount_msg.is_pan_moving = bool(pkt.is_pan_moving)
+            self.mount_pub.publish(mount_msg)
 
-        tf_msg = TransformStamped()
-        tf_msg.header.stamp = now_msg
-        tf_msg.header.frame_id = "base_link"
-        tf_msg.child_frame_id = "camera_link"
-        tf_msg.transform.translation.x = float(self.core.config.cam_x_mount_m)
-        tf_msg.transform.translation.y = 0.0
-        tf_msg.transform.translation.z = float(self.core.config.cam_z_mount_m)
-        qx, qy, qz, qw = rpy_to_quaternion(0.0, 0.0, pkt.pan_rad_est)
-        tf_msg.transform.rotation.x = qx
-        tf_msg.transform.rotation.y = qy
-        tf_msg.transform.rotation.z = qz
-        tf_msg.transform.rotation.w = qw
-        self.tf_broadcaster.sendTransform(tf_msg)
+            tf_msg = TransformStamped()
+            tf_msg.header.stamp = now_msg
+            tf_msg.header.frame_id = "base_link"
+            tf_msg.child_frame_id = "camera_link"
+            tf_msg.transform.translation.x = float(self.core.config.cam_x_mount_m)
+            tf_msg.transform.translation.y = 0.0
+            tf_msg.transform.translation.z = float(self.core.config.cam_z_mount_m)
+            qx, qy, qz, qw = rpy_to_quaternion(0.0, 0.0, pkt.pan_rad_est)
+            tf_msg.transform.rotation.x = qx
+            tf_msg.transform.rotation.y = qy
+            tf_msg.transform.rotation.z = qz
+            tf_msg.transform.rotation.w = qw
+            self.tf_broadcaster.sendTransform(tf_msg)
 
         if self.core.config.publish_vel_est:
             vel_msg = TwistWithCovarianceStamped()

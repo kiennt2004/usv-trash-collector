@@ -46,7 +46,7 @@ flowchart TB
         BRIDGE["Stm32MavlinkBridgeNode<br/>MAVLink 2 • USART2 921600 bps<br/>FRD/NED ↔ FLU/ENU (2×470Ω)"]:::hw
         MCU["STM32F407VGT6 (168 MHz)<br/>FreeRTOS • Watchdog 300 ms<br/>Diff-Mix + Slew Rate"]:::hw
         SENS["Cảm biến trên MCU<br/>GY-85 (I2C2 100 kHz, PB10/11)<br/>NEO-M8N (USART3 9600, PD8/9)"]:::hw
-        ACT["Cơ cấu chấp hành<br/>2× BTS7960 (TIM1 16 kHz, PE7)<br/>Relay K1 (PD0..3): NC=RC / NO=Auto<br/>2× RS-390 (2S) • Servo B0283 (±85°)"]:::hw
+        ACT["Cơ cấu chấp hành<br/>2x BTS7960 (TIM1 16 kHz, PE7)<br/>Relay K1 (PD0..3): NC=RC / NO=Auto<br/>2x RS-390 (2S) • HAT PCA9685 (Pi 5 I2C1)"]:::hw
         BRIDGE <-->|"MANUAL_CONTROL / DO_SET_RELAY<br/>ATTITUDE 50 Hz • GPS_RAW_INT 5 Hz"| MCU
         SENS --> MCU --> ACT
     end

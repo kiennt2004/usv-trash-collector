@@ -924,7 +924,8 @@ cmd_real() {
   local gps_port="auto"
   local gps_baud="9600"
   local gps_dry="false"
-  local gps_map="false"
+  local gps_map="true"
+  local trip_log="true"
   local auto_arm="false"
   local mode="ilos_mrpp"
   local port="${STM32_PORT}"
@@ -957,6 +958,8 @@ cmd_real() {
       --gps-baud=*)   gps_baud="${1#*=}"; shift ;;
       --gps-dry-run)  gps="true"; gps_dry="true"; gps_map="true"; shift ;;
       --map)          gps_map="true"; shift ;;
+      --no-map)       gps_map="false"; shift ;;
+      --no-trip-log)  trip_log="false"; shift ;;
       --arm)          auto_arm="true"; shift ;;
       --port)         port="${2:-}"; shift 2 ;;
       --port=*)       port="${1#*=}"; shift ;;
@@ -1097,7 +1100,7 @@ cmd_real() {
     _USV_WD_PID=$!
   fi
 
-  echo "[USV] DOMAIN=${ROS_DOMAIN_ID} | Khởi động stack điều hướng (${mode}, port=${port}@${baud}, dry_run=${dry_run}, gps=${gps}, map=${gps_map})..."
+  echo "[USV] DOMAIN=${ROS_DOMAIN_ID} | Khởi động stack điều hướng (${mode}, port=${port}@${baud}, dry_run=${dry_run}, gps=${gps}, map=${gps_map}, trip_log=${trip_log})..."
   if [[ "${gps_map}" == "true" ]]; then
     local my_ip
     my_ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
@@ -1112,6 +1115,7 @@ cmd_real() {
     "gps_baud:=${gps_baud}" \
     "gps_dry_run:=${gps_dry}" \
     "enable_gps_map:=${gps_map}" \
+    "enable_trip_logger:=${trip_log}" \
     "controller_mode:=${mode}" \
     "params_file:=${tmp_yaml}" &
   _USV_NAV_PID=$!

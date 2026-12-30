@@ -1,0 +1,69 @@
+flowchart TB
+    classDef ai fill:#eff6ff,stroke:#1d4ed8,stroke-width:2px,color:#0f172a
+    classDef perc fill:#ecfeff,stroke:#0e7490,stroke-width:2px,color:#0f172a
+    classDef plan fill:#eef2ff,stroke:#4338ca,stroke-width:2px,color:#0f172a
+    classDef ctrl fill:#fffbeb,stroke:#b45309,stroke-width:2px,color:#0f172a
+    classDef safety fill:#fef2f2,stroke:#dc2626,stroke-width:2.5px,color:#991b1b
+    classDef hw fill:#f1f5f9,stroke:#334155,stroke-width:2px,color:#0f172a
+
+    subgraph S1["1. NHẬN THỨC AI — Raspberry Pi 5 (Camera AI)"]
+        CAM["Pi Camera Module 3 (IMX708)<br/>HFOV 66° • cam_z = 0.163 m"]:::ai
+        DET["YOLO26n (NCNN 640)<br/>Nhận diện rác &amp; người"]:::ai
+        SEG["DDRNet23s (ONNX 384×256)<br/>Phân vùng mặt nước &amp; bờ"]:::ai
+        PROJ["Chiếu mặt phẳng nước FLU<br/>Bù pitch/roll • Lọc COAST &amp; 4 cờ lỗi"]:::ai
+        CAM --> DET --> PROJ
+        CAM --> SEG --> PROJ
+    end
+
+    subgraph S2["2. ĐỊNH VỊ &amp; TRI NHẬN — ROS 2 Jazzy (Pi 5)"]
+        PAN_BR["CameraPanBridgeNode<br/>Nội suy pan/odom • cam_x = 0.14 m<br/>Trải bề rộng &amp; bóng che 0.60 m"]:::perc
+        COSTMAP["Nav2 Costmap 2D<br/>/camera_obstacles (10 Hz)"]:::perc
+        EKF["EKF + navsat_transform<br/>IMU 50 Hz + VelEst + GPS<br/>Xuất /odom &amp; TF"]:::perc
+        PAN_BR --> COSTMAP
+    end
+
+    subgraph S3["3. LẬP KẾ HOẠCH &amp; NHIỆM VỤ — MissionManagerNode"]
+        REG["ActiveTrashRegistry &amp; Heatmap<br/>EMA α=0.35 • conf ≥ 0.45 • w ≤ 0.18 m"]:::plan
+        P1["Pha 1: C* Coverage<br/>Quét phủ mặt hồ (làn 0.90 m)<br/>RCG + A* chống sót lỗ"]:::plan
+        P2["Pha 2: IACO 2 tầng<br/>Stage 1: Tuần tra điểm nóng (2-opt)<br/>Stage 2: Gom rác (+0.55 m) → Quét 360°"]:::plan
+        SMAC["Nav2 SmacPlannerHybrid<br/>Hoạch định đường đi tránh bờ (/plan)"]:::plan
+        REG --> P1
+        REG --> P2
+        P1 <-->|"Rác cơ hội / Xong Pha 1"| P2
+        P1 --> SMAC
+        P2 --> SMAC
+    end
+
+    subgraph S4["4. DẪN ĐƯỜNG &amp; AN TOÀN — Guidance + ReverseGate"]
+        GUID["GuidanceLawCore (ILOS / MRPP / VS)<br/>• Tiến: Forward ILOS chống trôi dòng<br/>• Lùi: Reverse MRPP<br/>• Cận đích: Visual Servoing (pan=0°)<br/>• Phanh mũi tàu: bow_shore_brake"]:::ctrl
+        RGATE["ReverseGate Safety<br/>Chỉ cho lùi khi vùng sau sạch<br/>T_fresh = 18 s • occ &lt; 99"]:::ctrl
+        ESTOP{{"CẮT KHẨN CẤP<br/>person_alert / FAULT / E-STOP"}}:::safety
+        GUID -->|"/cmd_vel_nav"| RGATE
+        ESTOP -->|"Ưu tiên tuyệt đối<br/>/cmd_vel = 0"| RGATE
+    end
+
+    subgraph S5["5. CHẤP HÀNH THỜI GIAN THỰC — STM32F407G-DISC1 (50 Hz)"]
+        BRIDGE["Stm32MavlinkBridgeNode<br/>MAVLink 2 • USART2 921600 bps<br/>FRD/NED ↔ FLU/ENU (2×470Ω)"]:::hw
+        MCU["STM32F407VGT6 (168 MHz)<br/>FreeRTOS • Watchdog 300 ms<br/>Diff-Mix + Slew Rate"]:::hw
+        SENS["Cảm biến trên MCU<br/>GY-85 (I2C2 100 kHz, PB10/11)<br/>NEO-M8N (USART3 9600, PD8/9)"]:::hw
+        ACT["Cơ cấu chấp hành<br/>2× BTS7960 (TIM1 16 kHz, PE7)<br/>Relay K1 (PD0..3): NC=RC / NO=Auto<br/>2× RS-390 (2S) • Servo B0283 (±85°)"]:::hw
+        BRIDGE <-->|"MANUAL_CONTROL / DO_SET_RELAY<br/>ATTITUDE 50 Hz • GPS_RAW_INT 5 Hz"| MCU
+        SENS --> MCU --> ACT
+    end
+
+    PROJ -->|"/usv/env_state (≥10 Hz)"| PAN_BR
+    PROJ -->|"/usv/env_state"| REG
+    PROJ -->|"person_alert / FAULT"| ESTOP
+
+    EKF -->|"/odom"| PAN_BR
+    EKF -->|"/odom"| REG
+    EKF -->|"/odom"| GUID
+    COSTMAP --> SMAC
+    COSTMAP --> RGATE
+
+    SMAC -->|"/plan"| GUID
+    RGATE -->|"/cmd_vel"| BRIDGE
+    PAN_BR -->|"/camera/pan_cmd_deg"| BRIDGE
+
+    BRIDGE -.->|"/usv/imu/data &amp; /gps/fix"| EKF
+    BRIDGE -.->|"/usv/camera_mount_state (50 Hz)"| PROJ

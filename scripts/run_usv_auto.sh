@@ -1141,6 +1141,51 @@ cmd_real() {
   wait "${_USV_NAV_PID}"
 }
 
+cmd_data() {
+  local sub="${1:-status}"
+  local base="${HOME}/usv_data"
+  mkdir -p "${base}/trips" "${base}/bags" "${base}/heatmap"
+  case "${sub}" in
+    status|ls|"")
+      echo "=== DUNG LƯỢNG THẺ SD / Ổ ĐĨA ==="
+      df -h "${HOME}"
+      echo ""
+      echo "=== THƯ MỤC DỮ LIỆU: ${base} ==="
+      du -sh "${base}/trips" "${base}/bags" "${base}/heatmap" 2>/dev/null || true
+      echo ""
+      echo "--- Trips mới nhất ---"
+      ls -lht "${base}/trips" 2>/dev/null | head -n 6 || true
+      echo "--- Bags mới nhất ---"
+      ls -lht "${base}/bags" 2>/dev/null | head -n 6 || true
+      echo "--- Heatmap ---"
+      ls -lht "${base}/heatmap" 2>/dev/null | head -n 6 || true
+      ;;
+    migrate)
+      echo "[DATA] Di chuyển dữ liệu cũ vào ${base}/ (không ghi đè)..."
+      if [[ -d "${HOME}/usv_logs" ]]; then
+        mv -n "${HOME}/usv_logs/"* "${base}/trips/" 2>/dev/null || true
+      fi
+      if [[ -d "${HOME}/ros2_ws/bags" ]]; then
+        mv -n "${HOME}/ros2_ws/bags/"* "${base}/bags/" 2>/dev/null || true
+      fi
+      if [[ -f "${HOME}/.ros/usv_trash_heatmap.json" ]]; then
+        mv -n "${HOME}/.ros/usv_trash_heatmap.json" "${base}/heatmap/" 2>/dev/null || true
+      fi
+      echo "[DATA] Hoàn tất. Kiểm tra lại bằng: usv data"
+      ;;
+    backup)
+      local my_ip
+      my_ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
+      echo "[DATA] Trên laptop, chạy lệnh sau để sao lưu toàn bộ dữ liệu từ Pi 5:"
+      echo "  scp -r ${USER}@${my_ip:-192.168.100.11}:~/usv_data ."
+      ;;
+    *)
+      echo "Dùng: usv data [status|migrate|backup]"
+      return 1
+      ;;
+  esac
+}
+
 print_help() {
   cat <<EOF
 ================================================================================
@@ -1156,6 +1201,7 @@ print_help() {
   ./scripts/run_usv_auto.sh status [--watch]    Bảng HUD giám sát trực tiếp trên SSH
   ./scripts/run_usv_auto.sh rviz   [--sim]      Mở trạm mặt đất RViz2 trên Laptop
   ./scripts/run_usv_auto.sh map    [--dry-run]  Mở bản đồ web GPS trực quan (:8088)
+  ./scripts/run_usv_auto.sh data   [status|migrate|backup] Quản lý dữ liệu ~/usv_data/
   ./scripts/run_usv_auto.sh attach              Vào lại màn hình tmux sau khi rớt SSH
   ./scripts/run_usv_auto.sh clean               Dọn sạch mọi tiến trình treo (Gazebo/ROS)
 
@@ -1183,7 +1229,7 @@ print_help() {
   --rtf <hệ_số>               Tốc độ thời gian thực Gazebo cho sim (vd: --rtf 1.0, 2.0, 4.0)
   --ai-source <picam|usb|mp4> Nguồn hình cho usv_ai_node.py (mặc định: picam)
   --port <dev> --baud <bps>   Cổng UART STM32 (mặc định: /dev/ttyAMA0 @ 921600)
-  --dry-run | --no-ai | --gps | --gps-port <dev> | --gps-baud <bps> | --gps-dry-run | --map | --arm
+  --dry-run | --no-ai | --gps | --gps-port <dev> | --gps-baud <bps> | --gps-dry-run | --map | --no-map | --no-trip-log | --arm
 ================================================================================
 EOF
 }
@@ -1218,11 +1264,12 @@ cmd_menu() {
 
   [TIỆN ÍCH]
   14) clean               Dọn sạch mọi tiến trình Gazebo / ROS 2 / tmux treo
-  15) help                Xem toàn bộ cờ nâng cao (--bounds, --phase2, --rtf...)
+  15) data                Xem dung lượng SD & dữ liệu ~/usv_data/{trips,bags,heatmap}
+  16) help                Xem toàn bộ cờ nâng cao (--bounds, --phase2, --rtf...)
    0) Thoát
 ================================================================================
 MENU
-    read -r -p "Chọn số [0-15]: " choice || return 0
+    read -r -p "Chọn số [0-16]: " choice || return 0
     case "${choice}" in
       1)
         read -r -p "Cờ thêm (Enter để mặc định, vd: --bag ho1 --phase2): " extra || true
@@ -1274,9 +1321,13 @@ MENU
         cmd_sim headless --rtf 2.0 --ablation "${abl}" --bag-full "exp_${abl}"
         ;;
       14) cmd_clean ;;
-      15) print_help ;;
+      15)
+        read -r -p "Thao tác [status / migrate / backup] (Enter = status): " dsub || true
+        cmd_data "${dsub:-status}"
+        ;;
+      16) print_help ;;
       0|q|Q|exit) echo "[USV] Thoát menu."; return 0 ;;
-      *) echo "[LỖI] Lựa chọn '${choice}' không hợp lệ (nhập 0..15)." ;;
+      *) echo "[LỖI] Lựa chọn '${choice}' không hợp lệ (nhập 0..16)." ;;
     esac
   done
 }
@@ -1294,6 +1345,7 @@ case "${ACTION}" in
   status) cmd_status "$@" ;;
   rviz)   cmd_rviz "$@" ;;
   map)    cmd_map "$@" ;;
+  data)   cmd_data "$@" ;;
   attach) cmd_attach ;;
   clean)  cmd_clean ;;
   help|--help|-h) print_help ;;

@@ -44,5 +44,6 @@ Khi người dùng gọi `/usv` (hoặc yêu cầu xem menu lệnh chọn nhanh)
 | Số | Lệnh ngắn | Tóm tắt |
 | :---: | :--- | :--- |
 | **14** | `usv clean` | Dọn sạch mọi tiến trình Gazebo / ROS 2 / tmux treo |
-| **15** | `usv help` | Xem toàn bộ cờ (`--bounds`, `--gps-box`, `--sweep`, `--cell-size`, `--phase2`, `--heatmap`, `--fresh-heatmap`, `--ai-source`) |
-| **16** | `usv` (không tham số) | Mở menu tương tác gõ số trực tiếp trong terminal |
+| **15** | `usv data [status\|migrate\|backup]` | Xem dung lượng SD & quản lý `~/usv_data/{trips,bags,heatmap}` |
+| **16** | `usv help` | Xem toàn bộ cờ (`--bounds`, `--gps-box`, `--sweep`, `--cell-size`, `--phase2`, `--heatmap`, `--fresh-heatmap`, `--ai-source`, `--no-map`, `--no-trip-log`) |
+| **17** | `usv` (không tham số) | Mở menu tương tác gõ số trực tiếp trong terminal |

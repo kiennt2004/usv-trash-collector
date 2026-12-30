@@ -1,0 +1,145 @@
+{
+  "cell_size_m": 1.2,
+  "origin_xy": [
+    0.0,
+    -4.5
+  ],
+  "max_timestamps_per_cell": 200,
+  "hotspots": [
+    {
+      "cell_ix": 2,
+      "cell_iy": 1,
+      "hotspot_x": 3.350647590265999,
+      "hotspot_y": -2.218207741858205,
+      "frequency_w": 1,
+      "first_seen_sec": 34.58,
+      "last_seen_sec": 34.58,
+      "timestamps": [
+        34.58
+      ]
+    },
+    {
+      "cell_ix": 2,
+      "cell_iy": 2,
+      "hotspot_x": 2.775538226078633,
+      "hotspot_y": -1.6310026182963304,
+      "frequency_w": 1,
+      "first_seen_sec": 36.184,
+      "last_seen_sec": 36.184,
+      "timestamps": [
+        36.184
+      ]
+    },
+    {
+      "cell_ix": 3,
+      "cell_iy": 2,
+      "hotspot_x": 3.6999999819882805,
+      "hotspot_y": -1.3000000016948237,
+      "frequency_w": 1,
+      "first_seen_sec": 36.58,
+      "last_seen_sec": 36.58,
+      "timestamps": [
+        36.58
+      ]
+    },
+    {
+      "cell_ix": 4,
+      "cell_iy": 5,
+      "hotspot_x": 5.793419367941688,
+      "hotspot_y": 2.1021616412476174,
+      "frequency_w": 2,
+      "first_seen_sec": 103.58,
+      "last_seen_sec": 577.98,
+      "timestamps": [
+        103.58,
+        577.98
+      ]
+    },
+    {
+      "cell_ix": 5,
+      "cell_iy": 4,
+      "hotspot_x": 6.293733607688271,
+      "hotspot_y": 1.3978170982902949,
+      "frequency_w": 1,
+      "first_seen_sec": 102.9,
+      "last_seen_sec": 102.9,
+      "timestamps": [
+        102.9
+      ]
+    },
+    {
+      "cell_ix": 5,
+      "cell_iy": 6,
+      "hotspot_x": 6.572772181122961,
+      "hotspot_y": 2.79190951599726,
+      "frequency_w": 1,
+      "first_seen_sec": 106.88,
+      "last_seen_sec": 106.88,
+      "timestamps": [
+        106.88
+      ]
+    },
+    {
+      "cell_ix": 8,
+      "cell_iy": 1,
+      "hotspot_x": 10.300000005180388,
+      "hotspot_y": -2.399999978281662,
+      "frequency_w": 1,
+      "first_seen_sec": 202.48,
+      "last_seen_sec": 202.48,
+      "timestamps": [
+        202.48
+      ]
+    },
+    {
+      "cell_ix": 8,
+      "cell_iy": 2,
+      "hotspot_x": 9.791227876066948,
+      "hotspot_y": -1.0989967933174074,
+      "frequency_w": 2,
+      "first_seen_sec": 200.78,
+      "last_seen_sec": 419.684,
+      "timestamps": [
+        200.78,
+        419.684
+      ]
+    },
+    {
+      "cell_ix": 8,
+      "cell_iy": 3,
+      "hotspot_x": 10.625396603557432,
+      "hotspot_y": -0.39419735394218747,
+      "frequency_w": 1,
+      "first_seen_sec": 197.88,
+      "last_seen_sec": 197.88,
+      "timestamps": [
+        197.88
+      ]
+    },
+    {
+      "cell_ix": 11,
+      "cell_iy": 5,
+      "hotspot_x": 13.84999999400142,
+      "hotspot_y": 2.099999965079149,
+      "frequency_w": 2,
+      "first_seen_sec": 263.68,
+      "last_seen_sec": 266.78,
+      "timestamps": [
+        263.68,
+        266.78
+      ]
+    },
+    {
+      "cell_ix": 13,
+      "cell_iy": 2,
+      "hotspot_x": 16.20139662553195,
+      "hotspot_y": -1.3873009249594643,
+      "frequency_w": 1,
+      "first_seen_sec": 317.582,
+      "last_seen_sec": 317.582,
+      "timestamps": [
+        317.582
+      ]
+    }
+  ]
+}

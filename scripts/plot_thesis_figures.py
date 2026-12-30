@@ -531,7 +531,7 @@ def copy_to_windows() -> None:
 if __name__ == "__main__":
     plot_fig_5_8()
     plot_fig_5_9()
-    plot_fig_5_10("mppi_r1", "ilos_vs_r1")
-    plot_fig_5_10b("mppi_r1", "ilos_vs_r1", "ilos_novs_r1")
+    plot_fig_5_10("mppi_r2", "ilos_vs_r2")
+    plot_fig_5_10b("mppi_r2", "ilos_vs_r2", "ilos_novs_r1")
     plot_fig_5_10c()
     copy_to_windows()

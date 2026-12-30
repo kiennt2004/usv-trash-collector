@@ -42,35 +42,49 @@
 
 ---
 
-## 3. Hình 5.10 & Bảng 5.7 mở rộng — Đối chứng 2 chế độ chính (`MPPI` vs `ILOS + MRPP + VS`) và đối chứng tắt VS (`ILOS không VS`)
+## 3. Hình 5.10 & Bảng 5.7 mở rộng — Đối chứng 2 chế độ chính (`mppi_r2` vs `ilos_vs_r2`, cùng cặp `ros2 bag` sạch)
 
-- **Hình vẽ quỹ đạo 2 chế độ:** `fig_5_10_trajectory_comparison.png` / `.svg`
+- **Hình vẽ quỹ đạo 2 chế độ:** `fig_5_10_trajectory_comparison.png` / `.svg` *(từ cặp hoàn tất đồng bộ `mppi_r2` & `ilos_vs_r2`)*
 - **Hình vẽ chuỗi thời gian & biểu đồ cột GNC:** `fig_5_10b_gnc_profiles.png` / `.svg`
-- **Dữ liệu quỹ đạo CSV (dùng vẽ lại tùy ý):** `mppi_r1_trajectory.csv`, `ilos_vs_r1_trajectory.csv`, `ilos_novs_r1_trajectory.csv`
+- **Dữ liệu quỹ đạo CSV (dùng vẽ lại tùy ý):** `mppi_r2_trajectory.csv`, `ilos_vs_r2_trajectory.csv` *(giữ thêm `mppi_r1`, `ilos_vs_r1`, `ilos_novs_r1`)*
 - **Tổng hợp JSON:** `sil_comparison_summary.json`
+- **`ros2 bag` gọn sạch (tổng `~401 MB`):**
+  - `~/usv_data/bags/usv_thesis_mppi_r2_20261230_131934` (`157 MB`)
+  - `~/usv_data/bags/usv_thesis_ilos_vs_r2_20261230_132933` (`244 MB`)
 
-| Chỉ số GNC đo trên `canal_usv.sdf` | Chế độ 1: **MPPI** (`mppi_r1`) | Đối chứng: **ILOS (không VS)** (`ilos_novs_r1`) | Chế độ 2: **ILOS + MRPP + VS** (`ilos_vs_r1`) |
+| Chỉ số GNC đo trên `canal_usv.sdf` | Chế độ 1: **MPPI** (`mppi_r2`, **hoàn tất**) | Chế độ 2: **ILOS + MRPP + VS** (`ilos_vs_r2`, **hoàn tất**) | Đối chứng: **ILOS không VS** (`ilos_novs_r1`) |
 | :--- | :---: | :---: | :---: |
-| **Trạng thái hoàn tất Pha 1 → Pha 2** | Chạm trần `850,1 s` *(còn 2 ô)* | **Hoàn tất** (`653,7 s`) | **Hoàn tất** (`687,3 s`) |
-| **Thời gian Pha 1 (s)** | `≥ 850,1 s` | `653,7 s` *(giảm ≥ 23,1%)* | **`687,3 s`** *(giảm ≥ 19,2%)* |
-| **Tổng quãng đường Pha 1 (m)** | `216,2 m` | `257,5 m` | **`245,2 m`** |
-| **Vận tốc tiến trung bình `v_x` (m/s)** | `0,249 m/s` | `0,389 m/s` *(+56%)* | **`0,352 m/s`** *(+41%)* |
-| **Độ phủ C\* (`ô phủ / ô nước`, `ô chặn`)** | `147 / 149` (`98,7%`); `51` chặn | `144 / 146` (`98,6%`); `54` chặn | **`128 / 130` (`98,5%`)**; `70` chặn |
-| **Tốc độ phủ mặt nước (m²/s)** | `0,140 m²/s` | `0,178 m²/s` | **`0,151 m²/s`** |
-| **Tỷ lệ phủ chồng lấn C\* (%)** | `38,1%` | `50,8%` | **`52,1%`** |
+| **Trạng thái hoàn tất Pha 1 → Pha 2** | **Hoàn tất** (`771,7 s`) | **Hoàn tất** (`1023,7 s`) | **Hoàn tất** (`653,7 s`) |
+| **Quãng đường Pha 1 (m)** | **`212,1 m`** | `401,4 m` | `257,5 m` |
+| **Vận tốc tiến trung bình `v_x` (m/s)** | `0,267 m/s` | **`0,388 m/s`** *(+45%)* | **`0,389 m/s`** *(+46%)* |
+| **Độ phủ C\* (`ô phủ / ô nước`, `ô chặn`)** | **`160 / 160` (`100,0%`)**; `40` chặn | `148 / 150` (`98,7%`); `50` chặn | `144 / 146` (`98,6%`); `54` chặn |
+| **Tốc độ phủ mặt nước (m²/s)** | **`0,168 m²/s`** | `0,118 m²/s` | `0,178 m²/s` |
+| **Tỷ lệ phủ chồng lấn C\* (%)** | **`35,3%`** | `64,6%` | `50,8%` |
 | **Số mẫu rác thu gom thực tế (GT)** | **`12 / 12` (100%)** | **`12 / 12` (100%)** | **`12 / 12` (100%)** |
-| **Khoảng cách tiếp cận TB tới tâm rác** | `8,4 cm` | `4,1 cm` | **`5,1 cm`** |
-| **Sai số lệch ngang CTE — RMSE (m)** | **`0,055 m`** (`5,5 cm`) | `0,097 m` (`9,7 cm`) | **`0,090 m`** (`9,0 cm`) |
-| **Sai số lệch ngang CTE — P95 / Max (m)** | `0,121 / 0,497 m` | `0,232 / 0,485 m` | **`0,222 / 0,486 m`** |
-| **Khoảng cách an toàn `d_min` (tâm / vỏ tàu)** | **`0,585 m`** / `0,425 m` | `0,178 m` / `0,018 m` | **`0,325 m`** / `0,165 m` |
-| **Số lần lập kế hoạch Smac (chu kỳ TB)** | `544` lần (`1,56 s`) | `474` lần (`1,38 s`) | **`513` lần** (`1,34 s`) |
-| **Số lần hủy do lượn vòng (`orbit_cancel`)** | `10` lần *(1 lần Stage 2)* | `2` lần *(0 lần Stage 2)* | **`5` lần** *(0 lần Stage 2)* |
-| **Số lần cổng lùi `reverse_gate` chặn** | `18` lần *(4 lần bỏ qua)* | **`0` lần** | **`0` lần** |
-| **IACO Stage 1 (`M`, chiều dài, thời gian)** | *(chưa vào Pha 2)* | `M = 11`; `41,60 m`; `134,0 ms` | `M = 11`; `51,93 m`; `196,6 ms` |
+| **Khoảng cách tiếp cận TB tới tâm rác** | `6,4 cm` | **`4,8 cm`** | **`4,1 cm`** |
+| **Sai số lệch ngang CTE — RMSE (m)** | **`0,059 m`** (`5,9 cm`) | `0,120 m` (`12,0 cm`) | `0,097 m` (`9,7 cm`) |
+| **Sai số lệch ngang CTE — P95 / Max (m)** | **`0,132 / 0,410 m`** | `0,238 / 1,476 m` | `0,232 / 0,485 m` |
+| **Khoảng cách an toàn `d_min` (tâm / vỏ tàu)** | **`0,414 m`** / `0,254 m` | `0,165 m` / `0,005 m` | `0,178 m` / `0,018 m` |
+| **Số lần lập kế hoạch Smac (chu kỳ TB)** | `526` lần (`1,47 s`) | `739` lần (`1,38 s`) | `474` lần (`1,38 s`) |
+| **Số lần hủy do lượn vòng (`orbit_cancel`)** | **`3` lần** *(1 lần Stage 2)* | `8` lần *(1 lần Stage 2)* | `2` lần *(0 lần Stage 2)* |
+| **Số lần cổng lùi `reverse_gate` chặn** | `12` lần *(4 lần bỏ qua)* | **`0` lần** | **`0` lần** |
+| **IACO Stage 1 (`M`, chiều dài, thời gian)** | `M = 11`; `42,02 m`; `168,2 ms` | **`M = 11`; `41,54 m`; `121,6 ms`** | `M = 11`; `41,60 m`; `134,0 ms` |
+
+### Bảng tổng hợp đa lượt chạy (minh bạch thống kê `r1` + `r2`)
+
+| Lượt chạy | Trạng thái | Pha 1 (s) | Quãng đường (m) | Phủ C\* | Rác GT | CTE RMSE (m) | `d_min` tâm (m) | Khóa lùi |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `mppi_r1` | `sim_timeout` | `850,1` | `216,2` | `147/149 (98,7%)` | `12/12` | `0,055` | `0,585` | `18` |
+| `mppi_r2` | **`completed`** | `771,7` | `212,1` | **`160/160 (100,0%)`** | `12/12` | `0,059` | `0,414` | `12` |
+| `ilos_vs_r1` | **`completed`** | **`687,3`** | `245,2` | `128/130 (98,5%)` | `12/12` | `0,090` | `0,325` | **`0`** |
+| `ilos_vs_r2` | **`completed`** | `1023,7` | `401,4` | `148/150 (98,7%)` | `12/12` | `0,120` | `0,165` | **`0`** |
+| `ilos_novs_r1` | **`completed`** | **`653,7`** | `257,5` | `144/146 (98,6%)` | `12/12` | `0,097` | `0,178` | **`0`** |
 
 ### Nhận xét kỹ thuật nổi bật rút ra cho Mục 5.3.2
-1. **Tốc độ & khả năng thoát kẹt:** Cả hai biến thể **ILOS + MRPP** đều hoàn thành trọn vẹn Pha 1 → chuyển sang Pha 2 nhanh hơn rõ rệt so với **MPPI** (`653,7–687,3 s` so với `≥ 850,1 s`), nhờ vận tốc hành trình trung bình cao hơn (`0,35–0,39 m/s` vs `0,25 m/s`), **0 lần bị cổng `reverse_gate` chặn lùi** (MPPI bị chặn `18` lần do xu hướng đòi lùi trong góc hẹp), và **0 lần lượn vòng hủy mục tiêu trong Stage 2** (MPPI có `10` lần `orbit_cancel`).
-2. **Đánh đổi giữa bám sát quỹ đạo và hiệu suất:** MPPI bám rất sát đường `/plan` (`CTE RMSE = 5,5 cm`) và giữ biên an toàn xa bờ nhất (`d_min = 0,585 m`) nhờ tốc độ di chuyển chậm hơn. Trong khi đó **ILOS + MRPP + VS** vẫn giữ `CTE RMSE = 9,0 cm` (`< 10 cm`), tiếp cận tâm rác chính xác hơn (`5,1 cm` so với `8,4 cm`), giữ biên an toàn tốt hơn hẳn bản không VS (`d_min = 0,325 m` so với `0,178 m`, không va chạm) và thu gom đủ **`12/12` mẫu rác**.
+1. **Tính nhất quán thu gom & hoàn tất:** Cả 2 chế độ đều thu gom đủ **`12/12` (100%)** mẫu rác trên mọi lượt chạy; riêng `mppi_r2` đạt **`160/160` (`100,0%`)** ô nước và cả 2 lượt đều tự chuyển mượt sang Pha 2 (`IACO Stage 1`, `M = 11`, chiều dài `41,5–42,0 m`).
+2. **Đánh đổi giữa bám quỹ đạo ổn định (`MPPI`) và tốc độ / thoát lùi (`ILOS + MRPP`):**
+   - **MPPI** ổn định và gọn quỹ đạo hơn khi chạy đủ thời gian (`CTE RMSE = 5,5–5,9 cm`, phủ chồng lấn thấp `35–38%`, `d_min` rộng `0,41–0,59 m`), nhưng di chuyển chậm (`0,25–0,27 m/s`) và thường xuyên chạm cổng `reverse_gate` (`12–18` lần).
+   - **ILOS + MRPP + VS** có vận tốc tiến trung bình cao hơn rõ rệt (`0,35–0,39 m/s`), **không bao giờ bị khóa lùi (`0` lần)** và tiếp cận tâm rác chính xác hơn (`4,8–5,1 cm` so với `6,4–8,4 cm`), nhưng có độ biến thiên thời gian Pha 1 lớn hơn (`687–1024 s`) tùy số lần bỏ qua/quét lại ô gần bờ.
 
 ---
 

@@ -695,6 +695,7 @@ cmd_clean() {
     "canal_sim.launch.py"
     "usv_ai_node.py"
     "usv_ai_with_preview.py"
+    "usv_camera_soak_autotune.py"
     "rpicam-vid"
     "ros2 bag record"
     "ros2 topic hz"
@@ -1413,9 +1414,14 @@ case "${ACTION}" in
   status) cmd_status "$@" ;;
   rviz)   cmd_rviz "$@" ;;
   map)    cmd_map "$@" ;;
-  data)   cmd_data "$@" ;;
-  test)   cmd_test "$@" ;;
-  attach) cmd_attach ;;
+  data)     cmd_data "$@" ;;
+  test)     cmd_test "$@" ;;
+  tune-cam)
+    source_ros
+    setup_dds_env "0" "" "false"
+    python3 "${WS_DIR}/scripts/usv_camera_soak_autotune.py" "$@"
+    ;;
+  attach)   cmd_attach ;;
   clean)  cmd_clean ;;
   help|--help|-h) print_help ;;
   *)

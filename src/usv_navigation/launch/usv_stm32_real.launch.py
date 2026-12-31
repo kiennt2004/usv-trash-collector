@@ -180,6 +180,8 @@ def generate_launch_description() -> LaunchDescription:
                     'pca9685_tilt_channel': 1,
                     'pca9685_tilt_fixed_deg': 0.0,
                     'max_pan_speed_rad_s': 1.5708,
+                    'enable_ibvs': True,
+                    'ibvs_target_timeout_sec': 0.80,
                     'max_stale_age_sec': 0.75,
                     'publish_camera_tf': True,
                     'force_dry_run': force_dry_run,

@@ -126,10 +126,11 @@ def compute_health_score(m: SoakMetrics) -> float:
     score += 7.0 * min(1.0, m.mount_hz / 45.0)
     score += 7.0 * min(1.0, m.imu_hz / 45.0)
     score += 6.0 * min(1.0, m.obstacles_hz / 9.0)
-    # 4. Nhiệt độ & ổn định phần cứng (10 điểm)
-    if m.throttled_mask == 0 and m.cpu_temp_max_c < 78.0:
+    # 4. Nhiệt độ & ổn định phần cứng (10 điểm) — chỉ kiểm tra bit throttle đang kích hoạt (lower 4 bits)
+    active_throttle = (m.throttled_mask & 0xF) != 0
+    if not active_throttle and m.cpu_temp_max_c < 78.0:
         score += 10.0
-    elif m.throttled_mask == 0 and m.cpu_temp_max_c < 81.0:
+    elif not active_throttle and m.cpu_temp_max_c < 81.0:
         score += 5.0
     # 5. Chất lượng đo đạc vật thể & mặt nước (10 điểm)
     score += 5.0 * m.range_valid_ratio
@@ -177,8 +178,9 @@ def evaluate_and_tune(
     if metrics.obstacles_hz < 7.0:
         bottlenecks.append(f"/camera_obstacles thấp ({metrics.obstacles_hz:.1f} Hz < 7 Hz).")
 
-    # 1. Bảo vệ nhiệt độ Pi 5 (ưu tiên cao nhất để chạy bền 20 phút)
-    hot = (metrics.cpu_temp_max_c >= 78.0) or (metrics.throttled_mask != 0)
+    # 1. Bảo vệ nhiệt độ Pi 5 (ưu tiên cao nhất để chạy bền 20 phút; chỉ xét bit throttle hiện hành & 0xF)
+    active_throttle = (metrics.throttled_mask & 0xF) != 0
+    hot = (metrics.cpu_temp_max_c >= 78.0) or active_throttle
     if hot:
         bottlenecks.append(
             f"Nhiệt độ Pi 5 cao (đỉnh {metrics.cpu_temp_max_c:.1f}°C, throttled=0x{metrics.throttled_mask:x})."

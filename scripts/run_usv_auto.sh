@@ -742,13 +742,12 @@ launch_in_tmux() {
   tmux split-window -v -t "${TMUX_SESSION}:0.1" \
     "bash -lc 'cd $(printf '%q' "${WS_DIR}"); source /opt/ros/jazzy/setup.bash; source install/setup.bash; cat <<BANNER
 =======================================================
- BẢNG LỆNH NHANH USV (TMUX: rớt SSH thuyền vẫn chạy)
- - Bật tự hành : ./scripts/run_usv_auto.sh start${dom_hint}
- - Lái tay RC  : ./scripts/run_usv_auto.sh rc${dom_hint}
- - Phanh khẩn  : ./scripts/run_usv_auto.sh estop${dom_hint}
- - Dừng hẳn    : ./scripts/run_usv_auto.sh stop${dom_hint}
- - Rời màn hình (không tắt): nhấn Ctrl+B rồi nhấn D
- - Vào lại sau khi rớt SSH : ./scripts/run_usv_auto.sh attach
+ BẢNG LỆNH NHANH USV (con trỏ đã sẵn ở đây!)
+ - Bật tự hành : usv start${dom_hint}
+ - Lái tay RC  : usv rc${dom_hint}
+ - Phanh khẩn  : usv estop${dom_hint}
+ - Dừng hẳn    : usv stop${dom_hint}
+ - Rời (vẫn chạy): Ctrl+B rồi D | Vào lại: usv attach
 =======================================================
 BANNER
 exec bash'"

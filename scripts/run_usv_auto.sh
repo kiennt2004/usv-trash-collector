@@ -1185,6 +1185,12 @@ cmd_data() {
   esac
 }
 
+cmd_test() {
+  echo "[TEST] Dọn sạch tiến trình cũ trước khi chạy tự kiểm thử phần cứng..."
+  cmd_clean >/dev/null 2>&1 || true
+  python3 "${WS_DIR}/scripts/usv_self_test.py" "$@"
+}
+
 print_help() {
   cat <<EOF
 ================================================================================
@@ -1201,6 +1207,7 @@ print_help() {
   ./scripts/run_usv_auto.sh rviz   [--sim]      Mở trạm mặt đất RViz2 trên Laptop
   ./scripts/run_usv_auto.sh map    [--dry-run]  Mở bản đồ web GPS trực quan (:8088)
   ./scripts/run_usv_auto.sh data   [status|migrate|backup] Quản lý dữ liệu ~/usv_data/
+  ./scripts/run_usv_auto.sh test   [--with-motors|--skip-ai] Tự kiểm thử 7 hạng mục & tự tắt
   ./scripts/run_usv_auto.sh attach              Vào lại màn hình tmux sau khi rớt SSH
   ./scripts/run_usv_auto.sh clean               Dọn sạch mọi tiến trình treo (Gazebo/ROS)
 
@@ -1264,11 +1271,12 @@ cmd_menu() {
   [TIỆN ÍCH]
   14) clean               Dọn sạch mọi tiến trình Gazebo / ROS 2 / tmux treo
   15) data                Xem dung lượng SD & dữ liệu ~/usv_data/{trips,bags,heatmap}
-  16) help                Xem toàn bộ cờ nâng cao (--bounds, --phase2, --rtf...)
+  16) test                Tự động kiểm thử 7 hạng mục phần cứng/AI rồi tự tắt sạch
+  17) help                Xem toàn bộ cờ nâng cao (--bounds, --phase2, --rtf...)
    0) Thoát
 ================================================================================
 MENU
-    read -r -p "Chọn số [0-16]: " choice || return 0
+    read -r -p "Chọn số [0-17]: " choice || return 0
     case "${choice}" in
       1)
         read -r -p "Cờ thêm (Enter để mặc định, vd: --bag ho1 --phase2): " extra || true
@@ -1324,9 +1332,17 @@ MENU
         read -r -p "Thao tác [status / migrate / backup] (Enter = status): " dsub || true
         cmd_data "${dsub:-status}"
         ;;
-      16) print_help ;;
+      16)
+        read -r -p "Quay thử động cơ 1.5s/bên? [y/N]: " mflag || true
+        if [[ "${mflag}" == "y" || "${mflag}" == "Y" ]]; then
+          cmd_test --with-motors
+        else
+          cmd_test
+        fi
+        ;;
+      17) print_help ;;
       0|q|Q|exit) echo "[USV] Thoát menu."; return 0 ;;
-      *) echo "[LỖI] Lựa chọn '${choice}' không hợp lệ (nhập 0..16)." ;;
+      *) echo "[LỖI] Lựa chọn '${choice}' không hợp lệ (nhập 0..17)." ;;
     esac
   done
 }
@@ -1345,6 +1361,7 @@ case "${ACTION}" in
   rviz)   cmd_rviz "$@" ;;
   map)    cmd_map "$@" ;;
   data)   cmd_data "$@" ;;
+  test)   cmd_test "$@" ;;
   attach) cmd_attach ;;
   clean)  cmd_clean ;;
   help|--help|-h) print_help ;;

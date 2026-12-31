@@ -648,22 +648,30 @@ cmd_rviz() {
   [[ "${sim_time}" == "true" && "${dom}" == "10" ]] && isolate="true"
   setup_dds_env "0" "${dom}" "${isolate}"
 
+  if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
+    echo "[CẢNH BÁO] Không phát hiện màn hình GUI (\$DISPLAY trống). Hãy chạy 'usv rviz' trên Laptop (WSL2/Ubuntu), không chạy trực tiếp qua SSH Pi 5."
+    return 1
+  fi
+  if ! command -v rviz2 >/dev/null 2>&1; then
+    echo "[LỖI] Máy chưa cài rviz2."
+    return 1
+  fi
   local rviz_cfg
   rviz_cfg="$(ros2 pkg prefix usv_navigation)/share/usv_navigation/rviz/usv_nav2.rviz"
   echo "[GROUND STATION] Mở RViz2 kết nối DOMAIN=${ROS_DOMAIN_ID} (${ROS_AUTOMATIC_DISCOVERY_RANGE}, use_sim_time=${sim_time})..."
-  exec ros2 run rviz2 rviz2 -d "${rviz_cfg}" --ros-args -p "use_sim_time:=${sim_time}"
+  ros2 run rviz2 rviz2 -d "${rviz_cfg}" --ros-args -p "use_sim_time:=${sim_time}"
 }
 
 cmd_attach() {
   if ! command -v tmux >/dev/null 2>&1; then
     echo "[LỖI] Máy chưa cài tmux (cài bằng: sudo apt install -y tmux)."
-    exit 1
+    return 1
   fi
   if ! tmux has-session -t "${TMUX_SESSION}" 2>/dev/null; then
     echo "[LỖI] Hiện không có phiên tmux '${TMUX_SESSION}' nào đang chạy."
-    exit 1
+    return 1
   fi
-  exec tmux attach-session -t "${TMUX_SESSION}"
+  tmux attach-session -t "${TMUX_SESSION}"
 }
 
 # ==============================================================================
@@ -685,7 +693,10 @@ cmd_clean() {
     "usv_stm32_real.launch.py"
     "canal_sim.launch.py"
     "usv_ai_node.py"
+    "rpicam-vid"
     "ros2 bag record"
+    "ros2 topic hz"
+    "ros2 topic echo"
     "/usv_navigation/"
     "/usv_gazebo_sim/"
     "parameter_bridge"
@@ -755,7 +766,7 @@ exec bash'"
   tmux select-pane -t "${TMUX_SESSION}:0.2"
   echo "[TMUX] Đã khởi tạo phiên '${TMUX_SESSION}'. Đang mở giao diện..."
   if [[ -t 0 && -t 1 ]]; then
-    exec tmux attach-session -t "${TMUX_SESSION}"
+    tmux attach-session -t "${TMUX_SESSION}"
   else
     echo "[TMUX] Đang chạy nền không có TTY. Kết nối bằng: ${SCRIPT_PATH} attach"
   fi
@@ -889,8 +900,17 @@ cmd_sim() {
     _USV_SIM_CLEANED=1
     echo ""
     echo "[USV SIM] Đang đóng mô phỏng & lưu dữ liệu..."
-    [[ -n "${_USV_SIM_BAG_PID:-}" ]] && kill -INT "${_USV_SIM_BAG_PID}" 2>/dev/null || true
+    [[ -n "${_USV_SIM_BAG_PID:-}" ]] && kill -TERM "${_USV_SIM_BAG_PID}" 2>/dev/null || true
     [[ -n "${_USV_SIM_PID:-}" ]] && kill -TERM "${_USV_SIM_PID}" 2>/dev/null || true
+    for _ in 1 2 3; do
+      local alive=0
+      [[ -n "${_USV_SIM_BAG_PID:-}" ]] && kill -0 "${_USV_SIM_BAG_PID}" 2>/dev/null && alive=1
+      [[ -n "${_USV_SIM_PID:-}" ]] && kill -0 "${_USV_SIM_PID}" 2>/dev/null && alive=1
+      [[ "${alive}" -eq 0 ]] && break
+      sleep 1
+    done
+    [[ -n "${_USV_SIM_BAG_PID:-}" ]] && kill -KILL "${_USV_SIM_BAG_PID}" 2>/dev/null || true
+    [[ -n "${_USV_SIM_PID:-}" ]] && kill -KILL "${_USV_SIM_PID}" 2>/dev/null || true
     wait 2>/dev/null || true
     rm -f "${_USV_SIM_TMP_YAML:-}" "${_USV_SIM_TMP_SDF:-}" 2>/dev/null || true
   }
@@ -1049,9 +1069,20 @@ cmd_real() {
     echo "[USV] Đang dừng an toàn, DISARM và trả K1 về tay cầm RC..."
     _usv_ctl_action "stop" >/dev/null 2>&1 || true
     [[ -n "${_USV_WD_PID:-}" ]] && kill -TERM "${_USV_WD_PID}" 2>/dev/null || true
-    [[ -n "${_USV_BAG_PID:-}" ]] && kill -INT "${_USV_BAG_PID}" 2>/dev/null || true
+    [[ -n "${_USV_BAG_PID:-}" ]] && kill -TERM "${_USV_BAG_PID}" 2>/dev/null || true
     [[ -n "${_USV_AI_PID:-}" ]] && kill -TERM "${_USV_AI_PID}" 2>/dev/null || true
     [[ -n "${_USV_NAV_PID:-}" ]] && kill -TERM "${_USV_NAV_PID}" 2>/dev/null || true
+    for _ in 1 2 3; do
+      local alive=0
+      for p in "${_USV_WD_PID:-}" "${_USV_BAG_PID:-}" "${_USV_AI_PID:-}" "${_USV_NAV_PID:-}"; do
+        [[ -n "${p}" ]] && kill -0 "${p}" 2>/dev/null && alive=1
+      done
+      [[ "${alive}" -eq 0 ]] && break
+      sleep 1
+    done
+    for p in "${_USV_WD_PID:-}" "${_USV_BAG_PID:-}" "${_USV_AI_PID:-}" "${_USV_NAV_PID:-}"; do
+      [[ -n "${p}" ]] && kill -KILL "${p}" 2>/dev/null || true
+    done
     wait 2>/dev/null || true
     rm -f "${_USV_REAL_TMP_YAML:-}" 2>/dev/null || true
   }
@@ -1281,14 +1312,14 @@ MENU
       1)
         read -r -p "Cờ thêm (Enter để mặc định, vd: --bag ho1 --phase2): " extra || true
         # shellcheck disable=SC2086
-        cmd_real --tmux ${extra:-}
+        cmd_real --tmux ${extra:-} || true
         ;;
       2)
-        read -r -p "Nhập IP laptop trên bờ (vd: 192.168.100.2): " lip || true
+        read -r -p "Nhập IP laptop trên bờ (vd: 192.168.100.6): " lip || true
         if [[ -n "${lip}" ]]; then
           read -r -p "Cờ thêm (Enter để mặc định, vd: --bag test_bo): " extra || true
           # shellcheck disable=SC2086
-          cmd_real --wifi-watchdog "${lip}" ${extra:-}
+          cmd_real --wifi-watchdog "${lip}" ${extra:-} || true
         else
           echo "[BỎ QUA] Chưa nhập IP laptop."
         fi
@@ -1296,51 +1327,51 @@ MENU
       3)
         read -r -p "Cờ thêm (Enter để mặc định, vd: --no-ai --bounds 0,12,-3,3): " extra || true
         # shellcheck disable=SC2086
-        cmd_real --dry-run ${extra:-}
+        cmd_real --dry-run ${extra:-} || true
         ;;
-      4) cmd_start ;;
-      5) cmd_rc ;;
-      6) cmd_estop ;;
-      7) cmd_stop ;;
+      4) cmd_start || true ;;
+      5) cmd_rc || true ;;
+      6) cmd_estop || true ;;
+      7) cmd_stop || true ;;
       8)
         read -r -p "Xem mô phỏng? (Enter = thuyền thật, gõ 's' = sim): " sflag || true
         if [[ "${sflag}" == "s" || "${sflag}" == "S" ]]; then
-          cmd_status --sim --watch
+          cmd_status --sim --watch || true
         else
-          cmd_status --watch
+          cmd_status --watch || true
         fi
         ;;
-      9) cmd_rviz ;;
-      10) cmd_attach ;;
+      9) cmd_rviz || true ;;
+      10) cmd_attach || true ;;
       11)
         read -r -p "Cờ thêm (Enter để mặc định, vd: mppi hoặc --rtf 2.0): " extra || true
         # shellcheck disable=SC2086
-        cmd_sim ${extra:-}
+        cmd_sim ${extra:-} || true
         ;;
       12)
         read -r -p "Nhãn ros2 bag (Enter = sim_exp): " blabel || true
         read -r -p "Hệ số tốc độ RTF (Enter = 2.0): " brtf || true
-        cmd_sim headless --rtf "${brtf:-2.0}" --bag-full "${blabel:-sim_exp}"
+        cmd_sim headless --rtf "${brtf:-2.0}" --bag-full "${blabel:-sim_exp}" || true
         ;;
       13)
         read -r -p "Chọn bộ đối chứng [mppi / ilos / ilos_vs] (Enter = ilos_vs): " abl || true
         abl="${abl:-ilos_vs}"
-        cmd_sim headless --rtf 2.0 --ablation "${abl}" --bag-full "exp_${abl}"
+        cmd_sim headless --rtf 2.0 --ablation "${abl}" --bag-full "exp_${abl}" || true
         ;;
-      14) cmd_clean ;;
+      14) cmd_clean || true ;;
       15)
         read -r -p "Thao tác [status / migrate / backup] (Enter = status): " dsub || true
-        cmd_data "${dsub:-status}"
+        cmd_data "${dsub:-status}" || true
         ;;
       16)
         read -r -p "Quay thử động cơ 1.5s/bên? [y/N]: " mflag || true
         if [[ "${mflag}" == "y" || "${mflag}" == "Y" ]]; then
-          cmd_test --with-motors
+          cmd_test --with-motors || true
         else
-          cmd_test
+          cmd_test || true
         fi
         ;;
-      17) print_help ;;
+      17) print_help || true ;;
       0|q|Q|exit) echo "[USV] Thoát menu."; return 0 ;;
       *) echo "[LỖI] Lựa chọn '${choice}' không hợp lệ (nhập 0..17)." ;;
     esac

@@ -14,8 +14,8 @@
 # ==============================================================================
 set -euo pipefail
 
-SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
-WS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
+WS_DIR="$(cd "$(dirname "${SCRIPT_PATH}")/.." && pwd)"
 AI_SCRIPT="${HOME}/robot_trash_2/robot_trash_2/ros2_usv_ai/usv_ai_node.py"
 AI_VENV="${HOME}/robot_trash_2/robot_trash_2/.venv/bin/activate"
 STM32_PORT="${STM32_PORT:-/dev/ttyAMA0}"

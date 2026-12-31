@@ -697,7 +697,7 @@ cmd_clean() {
     "usv_ai_with_preview.py"
     "usv_camera_soak_autotune.py"
     "rpicam-vid"
-    "raspberrypi_ipa_proxy_worker"
+    "raspberrypi_ipa_proxy"
     "ros2 bag record"
     "ros2 topic hz"
     "ros2 topic echo"
@@ -950,6 +950,7 @@ cmd_real() {
   local dry_run="false"
   local with_ai="true"
   local ai_source="picam"
+  local ai_rate_hz="8.0"
   local ai_web_port="8089"
   local gps="false"
   local gps_port="auto"
@@ -982,6 +983,8 @@ cmd_real() {
       --no-ai)        with_ai="false"; shift ;;
       --ai-source)    ai_source="${2:-}"; shift 2 ;;
       --ai-source=*)  ai_source="${1#*=}"; shift ;;
+      --ai-rate-hz)   ai_rate_hz="${2:-8.0}"; shift 2 ;;
+      --ai-rate-hz=*) ai_rate_hz="${1#*=}"; shift ;;
       --ai-web-port)   ai_web_port="${2:-8089}"; shift 2 ;;
       --ai-web-port=*) ai_web_port="${1#*=}"; shift ;;
       --no-ai-preview) ai_web_port="0"; shift ;;
@@ -1115,15 +1118,15 @@ cmd_real() {
           exec python3 "${AI_PREVIEW_LAUNCHER}" \
             --ai-script "${AI_SCRIPT}" \
             --web-port "${ai_web_port}" \
-            -- --source "${ai_source}"
+            -- --source "${ai_source}" --rate-hz "${ai_rate_hz}"
         ) &
       else
-        echo "[USV] Khởi động Camera AI (${AI_SCRIPT} --source ${ai_source})..."
+        echo "[USV] Khởi động Camera AI (${AI_SCRIPT} --source ${ai_source} --rate-hz ${ai_rate_hz})..."
         (
           # shellcheck disable=SC1090
           source "${AI_VENV}"
           cd "$(dirname "${AI_SCRIPT}")/.." || true
-          exec python3 "${AI_SCRIPT}" --source "${ai_source}"
+          exec python3 "${AI_SCRIPT}" --source "${ai_source}" --rate-hz "${ai_rate_hz}"
         ) &
       fi
       _USV_AI_PID=$!

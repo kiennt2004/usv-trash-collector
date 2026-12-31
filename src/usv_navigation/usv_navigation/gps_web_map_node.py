@@ -104,6 +104,19 @@ HTML_PAGE = r"""<!DOCTYPE html>
   #toast { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 1200; background: rgba(15,23,42,0.95); border: 1px solid #38bdf8; color: #f8fafc; padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
   #toast.show { opacity: 1; }
   .boat-icon { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; }
+  #camPanel { position: absolute; top: 10px; right: 10px; z-index: 1001; width: 400px; max-width: calc(100vw - 20px); background: var(--panel); border: 1px solid #38bdf8; border-radius: 10px; overflow: hidden; box-shadow: 0 10px 28px rgba(0,0,0,0.55); display: none; flex-direction: column; }
+  #camPanel.open { display: flex; }
+  #camPanel.wide { width: min(760px, calc(100vw - 20px)); }
+  .cam-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: rgba(15,23,42,0.96); border-bottom: 1px solid var(--border); gap: 6px; font-size: 12px; font-weight: 700; color: var(--accent); }
+  .cam-head-btns { display: flex; gap: 4px; align-items: center; }
+  .cam-head-btns button, .cam-head-btns a { padding: 3px 7px; font-size: 11px; }
+  .cam-body { position: relative; background: #020617; min-height: 210px; display: flex; align-items: center; justify-content: center; }
+  #camImg { width: 100%; height: auto; display: block; max-height: 60vh; object-fit: contain; }
+  #camErr { display: none; padding: 18px 14px; text-align: center; font-size: 12px; color: #cbd5e1; line-height: 1.5; }
+  #camErr.show { display: block; }
+  @media (max-width: 720px) {
+    #camPanel { left: 10px; right: 10px; width: auto; top: auto; bottom: 10px; }
+  }
 </style>
 </head>
 <body>
@@ -115,6 +128,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     <span id="cpuBadge" class="badge">CPU --°C</span>
   </div>
   <div class="actions">
+    <button id="btnCam" onclick="toggleCam()">📷 Camera AI: TẮT</button>
     <button id="btnFollow" class="primary" onclick="toggleFollow()">Bám tàu: BẬT</button>
     <button onclick="switchLayer()">Bản đồ</button>
     <a class="btn" href="/export.csv">CSV</a>
@@ -141,6 +155,20 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <div class="row"><span class="lbl">E-Stop</span><span id="vEstop" class="val">OFF</span></div>
     </div>
   </div>
+  <div id="camPanel">
+    <div class="cam-head">
+      <span>📷 Camera AI Live <span id="camStateBadge" class="badge">OFF</span></span>
+      <div class="cam-head-btns">
+        <a id="camSnap" class="btn" href="#" target="_blank" download="usv_camera_ai.jpg" title="Chụp ảnh hiện tại">📸</a>
+        <button onclick="toggleCamWide()" title="Phóng to / thu nhỏ">⛶</button>
+        <button onclick="setCam(false)" title="Tắt stream (0% CPU)">✕</button>
+      </div>
+    </div>
+    <div class="cam-body">
+      <img id="camImg" alt="Camera AI Live Stream" />
+      <div id="camErr">Chưa kết nối được luồng Camera AI (cổng <span id="camPortTxt">8089</span>).<br>Đảm bảo đang chạy <code>usv real</code> (không tắt AI) rồi bấm thử lại.</div>
+    </div>
+  </div>
   <div id="toast"></div>
 </div>
 <div id="ctrlBar">
@@ -156,6 +184,69 @@ let useSat = true;
 let follow = true;
 let centeredOnce = false;
 let toastTimer = null;
+let camEnabled = false;
+let camPort = 8089;
+
+function camBaseUrl() {
+  return `http://${window.location.hostname}:${camPort}`;
+}
+function attachCamStream() {
+  const img = document.getElementById('camImg');
+  const err = document.getElementById('camErr');
+  const badge = document.getElementById('camStateBadge');
+  document.getElementById('camPortTxt').textContent = String(camPort);
+  document.getElementById('camSnap').href = `${camBaseUrl()}/snapshot.jpg?t=${Date.now()}`;
+  err.classList.remove('show');
+  img.style.display = 'block';
+  badge.textContent = 'CONNECTING';
+  badge.className = 'badge warn';
+  img.onload = () => {
+    err.classList.remove('show');
+    badge.textContent = 'LIVE';
+    badge.className = 'badge ok';
+  };
+  img.onerror = () => {
+    if (!camEnabled) return;
+    img.style.display = 'none';
+    err.classList.add('show');
+    badge.textContent = 'OFFLINE';
+    badge.className = 'badge bad';
+  };
+  img.src = `${camBaseUrl()}/stream.mjpg?t=${Date.now()}`;
+}
+function detachCamStream() {
+  const img = document.getElementById('camImg');
+  img.onload = null;
+  img.onerror = null;
+  img.removeAttribute('src');
+  const badge = document.getElementById('camStateBadge');
+  badge.textContent = 'OFF';
+  badge.className = 'badge';
+}
+function setCam(on) {
+  camEnabled = !!on;
+  const panel = document.getElementById('camPanel');
+  const btn = document.getElementById('btnCam');
+  if (camEnabled) {
+    panel.classList.add('open');
+    btn.textContent = '📷 Camera AI: BẬT';
+    btn.classList.add('primary');
+    attachCamStream();
+  } else {
+    panel.classList.remove('open');
+    btn.textContent = '📷 Camera AI: TẮT';
+    btn.classList.remove('primary');
+    detachCamStream();
+  }
+}
+function toggleCam() { setCam(!camEnabled); }
+function toggleCamWide() { document.getElementById('camPanel').classList.toggle('wide'); }
+document.addEventListener('visibilitychange', () => {
+  if (!camEnabled) return;
+  if (document.hidden) detachCamStream();
+  else attachCamStream();
+});
+window.addEventListener('beforeunload', detachCamStream);
 
 const trackLine = L.polyline([], {color: '#38bdf8', weight: 3.5, opacity: 0.9}).addTo(map);
 const boatEl = (deg) => L.divIcon({
@@ -207,6 +298,7 @@ async function poll() {
   try {
     const res = await fetch('/api/state', {cache: 'no-store'});
     const d = await res.json();
+    if (d.camera_stream_port) camPort = Number(d.camera_stream_port);
     const gps = d.gps || {};
     const fixOk = !!gps.fix_ok && gps.lat != null && gps.lon != null;
 
@@ -280,9 +372,10 @@ def read_cpu_temp_c() -> Optional[float]:
 class TrackerState:
     """Bộ nhớ chia sẻ thread-safe giữa ROS 2 spin thread và HTTP server."""
 
-    def __init__(self, max_points: int = 5000) -> None:
+    def __init__(self, max_points: int = 5000, camera_stream_port: int = 8089) -> None:
         self.lock = threading.Lock()
         self.max_points = max_points
+        self.camera_stream_port = int(camera_stream_port)
         self.gps: Dict[str, Any] = {"fix_ok": False, "fix_type": "NO_FIX"}
         self.track: List[Tuple[float, float, float]] = []
         self.distance_m: float = 0.0
@@ -326,6 +419,7 @@ class TrackerState:
                 "pan_deg": self.pan_deg,
                 "ai_status": self.ai_status,
                 "cpu_temp_c": self.cpu_temp_c,
+                "camera_stream_port": self.camera_stream_port,
             }
 
     def to_csv(self) -> str:
@@ -432,11 +526,16 @@ class GpsWebMapNode(Node):  # type: ignore[misc]
         super().__init__("gps_web_map")
         self.declare_parameter("host", "0.0.0.0")
         self.declare_parameter("port", 8088)
+        self.declare_parameter("camera_stream_port", 8089)
         self.declare_parameter("max_track_points", 5000)
 
         host = str(self.get_parameter("host").value)
         port = int(self.get_parameter("port").value)
-        self.shared = TrackerState(max_points=int(self.get_parameter("max_track_points").value))
+        cam_port = int(self.get_parameter("camera_stream_port").value)
+        self.shared = TrackerState(
+            max_points=int(self.get_parameter("max_track_points").value),
+            camera_stream_port=cam_port,
+        )
 
         # Publishers & service clients cho 3 nút điều khiển 1 chạm
         volatile_qos = QoSProfile(

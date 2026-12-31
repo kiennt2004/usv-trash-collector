@@ -26,21 +26,24 @@ def test_web_dashboard_state_and_control_endpoints() -> None:
     th = threading.Thread(target=srv.serve_forever, daemon=True)
     th.start()
     try:
-        # 1. HTML page has 3 one-click control buttons
+        # 1. HTML page has 3 one-click control buttons + on-demand Camera AI panel
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=2) as r:
             html = r.read().decode("utf-8")
             assert r.status == 200
             assert "sendCmd('start')" in html
             assert "sendCmd('rc')" in html
             assert "sendCmd('estop')" in html
+            assert "toggleCam()" in html
+            assert "/stream.mjpg" in html
 
-        # 2. /api/state exposes extended HUD fields
+        # 2. /api/state exposes extended HUD fields + camera_stream_port
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state", timeout=2) as r:
             st = json.loads(r.read().decode("utf-8"))
             assert st["cpu_temp_c"] == 62.5
             assert st["pan_deg"] == -15.0
             assert st["ai_status"] == "RUNNING (2 rác)"
             assert st["estop"] is False
+            assert st["camera_stream_port"] == 8089
 
         # 3. POST /api/cmd/{start,rc,estop}
         for act in ("start", "rc", "estop"):

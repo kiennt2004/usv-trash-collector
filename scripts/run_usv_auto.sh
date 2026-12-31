@@ -18,6 +18,7 @@ SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 WS_DIR="$(cd "$(dirname "${SCRIPT_PATH}")/.." && pwd)"
 AI_SCRIPT="${HOME}/robot_trash_2/robot_trash_2/ros2_usv_ai/usv_ai_node.py"
 AI_VENV="${HOME}/robot_trash_2/robot_trash_2/.venv/bin/activate"
+AI_PREVIEW_LAUNCHER="${WS_DIR}/scripts/usv_ai_with_preview.py"
 STM32_PORT="${STM32_PORT:-/dev/ttyAMA0}"
 STM32_BAUD="${STM32_BAUD:-921600}"
 TMUX_SESSION="usv"
@@ -693,6 +694,7 @@ cmd_clean() {
     "usv_stm32_real.launch.py"
     "canal_sim.launch.py"
     "usv_ai_node.py"
+    "usv_ai_with_preview.py"
     "rpicam-vid"
     "ros2 bag record"
     "ros2 topic hz"
@@ -939,6 +941,7 @@ cmd_real() {
   local dry_run="false"
   local with_ai="true"
   local ai_source="picam"
+  local ai_web_port="8089"
   local gps="false"
   local gps_port="auto"
   local gps_baud="9600"
@@ -970,6 +973,9 @@ cmd_real() {
       --no-ai)        with_ai="false"; shift ;;
       --ai-source)    ai_source="${2:-}"; shift 2 ;;
       --ai-source=*)  ai_source="${1#*=}"; shift ;;
+      --ai-web-port)   ai_web_port="${2:-8089}"; shift 2 ;;
+      --ai-web-port=*) ai_web_port="${1#*=}"; shift ;;
+      --no-ai-preview) ai_web_port="0"; shift ;;
       --gps)          gps="true"; gps_map="true"; shift ;;
       --gps-port)     gps="true"; gps_port="${2:-auto}"; shift 2 ;;
       --gps-port=*)   gps="true"; gps_port="${1#*=}"; shift ;;
@@ -1092,12 +1098,25 @@ cmd_real() {
 
   if [[ "${with_ai}" == "true" ]]; then
     if [[ -f "${AI_SCRIPT}" && -f "${AI_VENV}" ]]; then
-      echo "[USV] Khởi động Camera AI (${AI_SCRIPT} --source ${ai_source})..."
-      (
-        # shellcheck disable=SC1090
-        source "${AI_VENV}"
-        exec python3 "${AI_SCRIPT}" --source "${ai_source}"
-      ) &
+      if [[ -f "${AI_PREVIEW_LAUNCHER}" && "${ai_web_port}" != "0" ]]; then
+        echo "[USV] Khởi động Camera AI + Web Preview MJPEG :${ai_web_port} (${AI_SCRIPT} --source ${ai_source})..."
+        (
+          # shellcheck disable=SC1090
+          source "${AI_VENV}"
+          exec python3 "${AI_PREVIEW_LAUNCHER}" \
+            --ai-script "${AI_SCRIPT}" \
+            --web-port "${ai_web_port}" \
+            -- --source "${ai_source}"
+        ) &
+      else
+        echo "[USV] Khởi động Camera AI (${AI_SCRIPT} --source ${ai_source})..."
+        (
+          # shellcheck disable=SC1090
+          source "${AI_VENV}"
+          cd "$(dirname "${AI_SCRIPT}")/.." || true
+          exec python3 "${AI_SCRIPT}" --source "${ai_source}"
+        ) &
+      fi
       _USV_AI_PID=$!
     else
       echo "[CẢNH BÁO] Không tìm thấy usv_ai_node.py hoặc .venv -> bỏ qua Camera AI."
@@ -1134,7 +1153,10 @@ cmd_real() {
   if [[ "${gps_map}" == "true" ]]; then
     local my_ip
     my_ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
-    echo "[GPS MAP] Xem bản đồ GPS trực quan tại: http://${my_ip:-localhost}:8088"
+    echo "[GPS MAP]    Bảng điều khiển & Camera AI: http://${my_ip:-localhost}:8088"
+    if [[ "${with_ai}" == "true" && "${ai_web_port}" != "0" ]]; then
+      echo "[CAM STREAM] Luồng Camera AI trực tiếp  : http://${my_ip:-localhost}:${ai_web_port}/ (on-demand: 0% CPU khi tắt)"
+    fi
   fi
   ros2 launch usv_navigation usv_stm32_real.launch.py \
     "stm32_port:=${port}" \

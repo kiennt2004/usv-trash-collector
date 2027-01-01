@@ -1273,8 +1273,9 @@ print_help() {
   ./scripts/run_usv_auto.sh map    [--dry-run]  Mở bản đồ web GPS trực quan (:8088)
   ./scripts/run_usv_auto.sh data   [status|migrate|backup] Quản lý dữ liệu ~/usv_data/
   ./scripts/run_usv_auto.sh test   [--with-motors|--skip-ai] Tự kiểm thử 7 hạng mục & tự tắt
+  ./scripts/run_usv_auto.sh tune-cam [--total-minutes 20]    Kiểm thử & tự chỉnh Camera AI (khóa động cơ)
   ./scripts/run_usv_auto.sh attach              Vào lại màn hình tmux sau khi rớt SSH
-  ./scripts/run_usv_auto.sh clean               Dọn sạch mọi tiến trình treo (Gazebo/ROS)
+  ./scripts/run_usv_auto.sh clean               Dọn sạch mọi tiến trình treo (Gazebo/ROS/Nav2/AI)
 
 2. TÙY CHỌN NHÓM 2 (VÙNG NHIỆM VỤ, PHA 1/2 & BẢN ĐỒ NHIỆT — dùng cho cả real & sim):
   --bounds x0,x1,y0,y1        Khoanh vùng quét theo mét (vd: --bounds 0,12,-3,3)
@@ -1293,16 +1294,43 @@ print_help() {
   --domain <id>               Đổi ROS_DOMAIN_ID (mặc định: real=0 SUBNET, sim=10 LOCALHOST)
   --lan                       Cho phép sim phát DDS ra mạng LAN (mặc định khóa LOCALHOST)
 
-5. TÙY CHỌN NHÓM 6 (THỰC NGHIỆM ĐATN, GHI ROSBAG, RTF & NGUỒN AI):
+5. TÙY CHỌN NHÓM 6 (THỰC NGHIỆM ĐATN, GHI ROSBAG, RTF & CAMERA AI):
   --ablation <mppi|ilos|ilos_vs>  Chạy cấu hình đối chứng chuẩn cho báo cáo ĐATN
-  --bag [nhãn]                Ghi ros2 bag gọn nhẹ (16 topic cốt lõi)
-  --bag-full [nhãn]           Ghi ros2 bag đầy đủ 3D (24 topic để phát lại RViz2)
+  --bag [nhãn]                Ghi ros2 bag gọn nhẹ (18 topic cốt lõi)
+  --bag-full [nhãn]           Ghi ros2 bag đầy đủ 3D (26 topic để phát lại RViz2)
   --rtf <hệ_số>               Tốc độ thời gian thực Gazebo cho sim (vd: --rtf 1.0, 2.0, 4.0)
   --ai-source <picam|usb|mp4> Nguồn hình cho usv_ai_node.py (mặc định: picam)
+  --ai-rate-hz <hz>           Tần số chụp Pi Camera (mặc định: 8.0)
+  --ai-web-port <port>        Cổng MJPEG Camera AI Live (mặc định: 8089, 0 để tắt)
+  --no-ai-preview             Tắt máy chủ MJPEG Camera AI (:8089)
   --port <dev> --baud <bps>   Cổng UART STM32 (mặc định: /dev/ttyAMA0 @ 921600)
   --dry-run | --no-ai | --gps | --gps-port <dev> | --gps-baud <bps> | --gps-dry-run | --map | --no-map | --no-trip-log | --arm
 ================================================================================
 EOF
+}
+
+cmd_web_info() {
+  local my_ip
+  my_ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
+  my_ip="${my_ip:-localhost}"
+  echo "================================================================================"
+  echo "  GIAO DIỆN WEB ĐIỀU KHIỂN & CAMERA AI TRỰC TIẾP (Mở trên laptop / điện thoại)"
+  echo "================================================================================"
+  echo "  1) Bảng điều khiển + Bản đồ GPS + Nút bật Camera AI : http://${my_ip}:8088"
+  echo "  2) Luồng Camera AI toàn màn hình (MJPEG on-demand)  : http://${my_ip}:8089/"
+  echo "  3) Chụp ảnh Camera AI hiện tại (có box + đường bờ)  : http://${my_ip}:8089/snapshot.jpg"
+  echo "--------------------------------------------------------------------------------"
+  if curl -fsS --max-time 1 "http://127.0.0.1:8088/api/state" >/dev/null 2>&1; then
+    echo "  [OK]   Cổng 8088 (Dashboard & Bản đồ GPS) đang hoạt động."
+  else
+    echo "  [OFF]  Cổng 8088 chưa chạy (hãy khởi chạy mục 1, 2 hoặc 3 trước)."
+  fi
+  if curl -fsS --max-time 1 "http://127.0.0.1:8089/status" >/dev/null 2>&1; then
+    echo "  [OK]   Cổng 8089 (Camera AI Live MJPEG) đang hoạt động (0% CPU khi tắt xem)."
+  else
+    echo "  [OFF]  Cổng 8089 chưa chạy (chỉ bật khi chạy real có Camera AI)."
+  fi
+  echo "================================================================================"
 }
 
 cmd_menu() {
@@ -1313,50 +1341,60 @@ cmd_menu() {
    MENU ĐIỀU KHIỂN USV TỰ HÀNH  (gõ số để chọn — 0 để thoát)
 ================================================================================
   [THUYỀN THẬT — PI 5 + STM32F407]
-   1) real --tmux         Chạy nền 3 khung (rớt SSH thuyền vẫn tự hành)
-   2) real --wifi-watchdog Mất ping laptop >= 3s tự trả K1 về tay cầm RC
-   3) real --dry-run      Test khô không mở UART /dev/ttyAMA0 (chạy thử logic)
+   1) real --tmux          Chạy nền 3 khung + Web :8088 + Camera AI Live :8089
+   2) Hạ thủy ghi báo cáo  Chạy dưới nước (--tmux + --gps + --wifi-watchdog + --bag-full)
+   3) real --dry-run       Test khô không mở UART /dev/ttyAMA0 (chạy thử logic + AI)
 
   [ĐIỀU KHIỂN QUYỀN LÁI & AN TOÀN]
-   4) start               Đóng K1 -> Auto + ARM + bật tự hành
-   5) rc                  Trả lái tay FlySky RC (giữ AI, EKF & Rosbag)
-   6) estop               Phanh khẩn cấp (<20ms, chốt khóa cứng + trả RC)
-   7) stop                Dừng tự hành, DISARM & nhả K1 về RC
+   4) start                Đóng K1 -> Auto + ARM + bật tự hành
+   5) rc                   Trả lái tay FlySky RC (giữ AI, EKF & Rosbag)
+   6) estop                Phanh khẩn cấp (<20ms, chốt khóa cứng + trả RC)
+   7) stop                 Dừng tự hành, DISARM & nhả K1 về RC
 
-  [GIÁM SÁT & TRẠM MẶT ĐẤT]
-   8) status --watch      Bảng HUD trực tiếp trên SSH (không cần GUI)
-   9) rviz                Mở RViz2 trạm bờ xem trực tiếp thuyền thật qua Wi-Fi
-  10) attach              Vào lại màn hình tmux sau khi rớt SSH
+  [GIÁM SÁT, WEB CAMERA AI & TRẠM MẶT ĐẤT]
+   8) status --watch       Bảng HUD trực tiếp trên SSH (không cần GUI)
+   9) web                  Xem link & kiểm tra Web :8088 + Camera AI Live :8089
+  10) rviz                 Mở RViz2 trạm bờ xem trực tiếp thuyền thật qua Wi-Fi
+  11) attach               Vào lại màn hình tmux sau khi rớt SSH
 
   [MÔ PHỎNG GAZEBO & THỰC NGHIỆM ĐATN]
-  11) sim                 Mở Gazebo + RViz2 (ILOS + MRPP, cách ly DOMAIN=10)
-  12) sim headless        Chạy nhanh không GUI + ghi ros2 bag đầy đủ (--bag-full)
-  13) ablation            Chạy thực nghiệm đối chứng (mppi / ilos / ilos_vs)
+  12) sim                  Mở Gazebo + RViz2 (ILOS + MRPP, cách ly DOMAIN=10)
+  13) sim headless         Chạy nhanh không GUI + ghi ros2 bag đầy đủ (--bag-full)
+  14) ablation             Chạy thực nghiệm đối chứng (mppi / ilos / ilos_vs)
 
-  [TIỆN ÍCH]
-  14) clean               Dọn sạch mọi tiến trình Gazebo / ROS 2 / tmux treo
-  15) data                Xem dung lượng SD & dữ liệu ~/usv_data/{trips,bags,heatmap}
-  16) test                Tự động kiểm thử 7 hạng mục phần cứng/AI rồi tự tắt sạch
-  17) help                Xem toàn bộ cờ nâng cao (--bounds, --phase2, --rtf...)
+  [KIỂM THỬ, TINH CHỈNH & TIỆN ÍCH]
+  15) test                 Tự động kiểm thử 7 hạng mục phần cứng/AI rồi tự tắt sạch
+  16) tune-cam             Kiểm thử bền bỉ & tự chỉnh Camera AI (khóa động cơ 100%)
+  17) data                 Xem dung lượng SD & dữ liệu ~/usv_data/{trips,bags,heatmap,cam_tune}
+  18) clean                Dọn sạch mọi tiến trình Gazebo / ROS 2 / Nav2 / AI / tmux treo
+  19) help                 Xem toàn bộ cờ nâng cao (--bounds, --gps-box, --ai-rate-hz...)
    0) Thoát
 ================================================================================
 MENU
-    read -r -p "Chọn số [0-17]: " choice || return 0
+    read -r -p "Chọn số [0-19]: " choice || return 0
     case "${choice}" in
       1)
-        read -r -p "Cờ thêm (Enter để mặc định, vd: --bag ho1 --phase2): " extra || true
+        read -r -p "Vùng quét mét x0,x1,y0,y1 (Enter để mặc định, vd: 0,12,-3,3): " bnd || true
+        read -r -p "Bật GPS ngoài trời? [y/N]: " gflag || true
+        read -r -p "Ghi rosbag đầy đủ? (nhập nhãn vd: ho1, Enter để bỏ qua): " blabel || true
+        read -r -p "Cờ thêm (Enter để mặc định, vd: --phase2 --sweep x): " extra || true
+        local m1_args=(--tmux)
+        [[ -n "${bnd}" ]] && m1_args+=(--bounds "${bnd}")
+        [[ "${gflag}" == "y" || "${gflag}" == "Y" ]] && m1_args+=(--gps)
+        [[ -n "${blabel}" ]] && m1_args+=(--bag-full "${blabel}")
         # shellcheck disable=SC2086
-        cmd_real --tmux ${extra:-} || true
+        cmd_real "${m1_args[@]}" ${extra:-} || true
         ;;
       2)
-        read -r -p "Nhập IP laptop trên bờ (vd: 192.168.100.6): " lip || true
-        if [[ -n "${lip}" ]]; then
-          read -r -p "Cờ thêm (Enter để mặc định, vd: --bag test_bo): " extra || true
-          # shellcheck disable=SC2086
-          cmd_real --wifi-watchdog "${lip}" ${extra:-} || true
-        else
-          echo "[BỎ QUA] Chưa nhập IP laptop."
-        fi
+        read -r -p "IP laptop trên bờ cho Wi-Fi Watchdog (vd: 192.168.100.6, Enter để tắt): " lip || true
+        read -r -p "Bật GPS ngoài trời (--gps)? [Y/n]: " gflag || true
+        read -r -p "Khoanh vùng (vd: 0,15,-4,4 hoặc Enter để mặc định): " bnd || true
+        read -r -p "Nhãn ghi ros2 bag 26 topic (Enter = wet_test): " blabel || true
+        local m2_args=(--tmux --bag-full "${blabel:-wet_test}")
+        [[ "${gflag}" != "n" && "${gflag}" != "N" ]] && m2_args+=(--gps)
+        [[ -n "${lip}" ]] && m2_args+=(--wifi-watchdog "${lip}")
+        [[ -n "${bnd}" ]] && m2_args+=(--bounds "${bnd}")
+        cmd_real "${m2_args[@]}" || true
         ;;
       3)
         read -r -p "Cờ thêm (Enter để mặc định, vd: --no-ai --bounds 0,12,-3,3): " extra || true
@@ -1375,29 +1413,25 @@ MENU
           cmd_status --watch || true
         fi
         ;;
-      9) cmd_rviz || true ;;
-      10) cmd_attach || true ;;
-      11)
+      9) cmd_web_info || true ;;
+      10) cmd_rviz || true ;;
+      11) cmd_attach || true ;;
+      12)
         read -r -p "Cờ thêm (Enter để mặc định, vd: mppi hoặc --rtf 2.0): " extra || true
         # shellcheck disable=SC2086
         cmd_sim ${extra:-} || true
         ;;
-      12)
+      13)
         read -r -p "Nhãn ros2 bag (Enter = sim_exp): " blabel || true
         read -r -p "Hệ số tốc độ RTF (Enter = 2.0): " brtf || true
         cmd_sim headless --rtf "${brtf:-2.0}" --bag-full "${blabel:-sim_exp}" || true
         ;;
-      13)
+      14)
         read -r -p "Chọn bộ đối chứng [mppi / ilos / ilos_vs] (Enter = ilos_vs): " abl || true
         abl="${abl:-ilos_vs}"
         cmd_sim headless --rtf 2.0 --ablation "${abl}" --bag-full "exp_${abl}" || true
         ;;
-      14) cmd_clean || true ;;
       15)
-        read -r -p "Thao tác [status / migrate / backup] (Enter = status): " dsub || true
-        cmd_data "${dsub:-status}" || true
-        ;;
-      16)
         read -r -p "Quay thử động cơ 1.5s/bên? [y/N]: " mflag || true
         if [[ "${mflag}" == "y" || "${mflag}" == "Y" ]]; then
           cmd_test --with-motors || true
@@ -1405,9 +1439,22 @@ MENU
           cmd_test || true
         fi
         ;;
-      17) print_help || true ;;
+      16)
+        read -r -p "Tổng thời gian kiểm thử (phút, Enter = 5, tối đa 20): " tmin || true
+        read -r -p "Thời lượng mỗi vòng đo (giây, Enter = 120): " rsec || true
+        source_ros
+        setup_dds_env "0" "" "false"
+        python3 "${WS_DIR}/scripts/usv_camera_soak_autotune.py" \
+          --total-minutes "${tmin:-5}" --round-seconds "${rsec:-120}" || true
+        ;;
+      17)
+        read -r -p "Thao tác [status / migrate / backup] (Enter = status): " dsub || true
+        cmd_data "${dsub:-status}" || true
+        ;;
+      18) cmd_clean || true ;;
+      19) print_help || true ;;
       0|q|Q|exit) echo "[USV] Thoát menu."; return 0 ;;
-      *) echo "[LỖI] Lựa chọn '${choice}' không hợp lệ (nhập 0..17)." ;;
+      *) echo "[LỖI] Lựa chọn '${choice}' không hợp lệ (nhập 0..19)." ;;
     esac
   done
 }
@@ -1422,8 +1469,9 @@ case "${ACTION}" in
   stop)   cmd_stop "$@" ;;
   estop)  cmd_estop "$@" ;;
   rc)     cmd_rc "$@" ;;
-  status) cmd_status "$@" ;;
-  rviz)   cmd_rviz "$@" ;;
+  status)   cmd_status "$@" ;;
+  web)      cmd_web_info ;;
+  rviz)     cmd_rviz "$@" ;;
   map)    cmd_map "$@" ;;
   data)     cmd_data "$@" ;;
   test)     cmd_test "$@" ;;

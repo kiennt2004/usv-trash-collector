@@ -303,7 +303,8 @@ async function poll() {
     const fixOk = !!gps.fix_ok && gps.lat != null && gps.lon != null;
 
     const fb = document.getElementById('fixBadge');
-    fb.textContent = (gps.dry_run ? 'DRY ' : '') + (gps.fix_type || 'NO_FIX');
+    const fixText = gps.fix_type || (fixOk ? ((gps.fix_mode || 0) >= 3 ? '3D_FIX' : '2D_FIX') : 'NO_FIX');
+    fb.textContent = (gps.dry_run ? 'DRY ' : '') + fixText;
     fb.className = 'badge ' + (fixOk ? 'ok' : 'bad');
 
     const ab = document.getElementById('armBadge');
@@ -318,7 +319,7 @@ async function poll() {
     }
 
     document.getElementById('vLatLon').textContent = fixOk ? `${gps.lat.toFixed(6)}, ${gps.lon.toFixed(6)}` : '---';
-    document.getElementById('vSats').textContent = `${gps.sats ?? 0} / ${gps.hdop ?? '---'}`;
+    document.getElementById('vSats').textContent = `${gps.sats ?? gps.satellites ?? 0} / ${gps.hdop ?? '---'}`;
     const hdg = d.heading_deg != null ? d.heading_deg.toFixed(1) : (gps.course_deg != null ? gps.course_deg.toFixed(1) : '---');
     document.getElementById('vSpd').textContent = `${(gps.speed_mps ?? 0).toFixed(2)} m/s / ${hdg}°`;
     document.getElementById('vDist').textContent = `${(d.distance_m ?? 0).toFixed(1)} m`;

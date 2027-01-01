@@ -666,10 +666,16 @@ class Stm32MavlinkBridgeNode(Node):  # type: ignore[misc]
             fix_msg.position_covariance_type = NavSatFix.COVARIANCE_TYPE_UNKNOWN
         self.gps_fix_pub.publish(fix_msg)
 
+        fix_label = (
+            "DGPS_FIX" if fix_type >= 4
+            else ("3D_FIX" if fix_type == 3 else ("2D_FIX" if fix_type == 2 else "NO_FIX"))
+        )
         status_dict = {
             "fix_ok": fix_ok,
+            "fix_type": fix_label,
             "fix_quality": 2 if fix_type >= 4 else (1 if fix_ok else 0),
             "fix_mode": 3 if fix_type >= 3 else (2 if fix_type == 2 else 1),
+            "sats": sats,
             "satellites": sats,
             "hdop": round(hdop, 2),
             "lat": round(lat, 7) if fix_ok else None,

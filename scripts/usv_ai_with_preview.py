@@ -3,14 +3,14 @@
 Trình khởi chạy trung gian cho usv_ai_node.py kèm luồng xem trực tiếp Camera AI qua Web (MJPEG :8089).
 
 Ưu điểm:
-  - Không cần sửa trực tiếp file usv_ai_node.py bên trong ~/robot_trash_2/robot_trash_2/.
+  - Không cần sửa trực tiếp file usv_ai_node.py bên trong ~/AI_Pi5/robot_trash_2/.
   - Tương thích với cả bản code cũ đang chạy ổn trên Pi 5 lẫn bản cập nhật mới từ repo Camera AI.
   - 0% chi phí CPU khi không có ai mở web xem camera.
   - Tự chuyển thư mục làm việc về gốc repo AI để luôn đọc đúng config.yaml & models/.
 
 Ví dụ:
     python3 scripts/usv_ai_with_preview.py \
-      --ai-script ~/robot_trash_2/robot_trash_2/ros2_usv_ai/usv_ai_node.py \
+      --ai-script ~/AI_Pi5/robot_trash_2/ros2_usv_ai/usv_ai_node.py \
       --web-port 8089 -- --source picam
 """
 
@@ -34,11 +34,22 @@ def _ensure_usv_navigation_importable() -> None:
             sys.path.insert(0, str(src_pkg))
 
 
+def _default_ai_script() -> str:
+    for cand in (
+        Path.home() / "AI_Pi5" / "robot_trash_2" / "ros2_usv_ai" / "usv_ai_node.py",
+        Path.home() / "AI_Pi5" / "ros2_usv_ai" / "usv_ai_node.py",
+        Path.home() / "robot_trash_2" / "robot_trash_2" / "ros2_usv_ai" / "usv_ai_node.py",
+    ):
+        if cand.is_file():
+            return str(cand)
+    return str(Path.home() / "AI_Pi5" / "robot_trash_2" / "ros2_usv_ai" / "usv_ai_node.py")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Launch usv_ai_node.py with on-demand MJPEG web preview")
     parser.add_argument(
         "--ai-script",
-        default=str(Path.home() / "robot_trash_2" / "robot_trash_2" / "ros2_usv_ai" / "usv_ai_node.py"),
+        default=_default_ai_script(),
         help="Đường dẫn tới ros2_usv_ai/usv_ai_node.py",
     )
     parser.add_argument("--web-host", default="0.0.0.0")

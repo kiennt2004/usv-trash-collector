@@ -250,7 +250,19 @@ def main() -> None:
     parser.add_argument("--total-minutes", type=float, default=20.0, help="Tổng thời gian chạy tối đa (mặc định 20 phút)")
     parser.add_argument("--round-seconds", type=float, default=180.0, help="Thời lượng mỗi vòng đo trước khi tinh chỉnh (mặc định 180s = 3 phút)")
     parser.add_argument("--warmup-seconds", type=float, default=14.0, help="Thời gian khởi động stack trước khi tính mẫu")
-    parser.add_argument("--ai-dir", default=str(Path.home() / "robot_trash_2" / "robot_trash_2"))
+    default_ai_dir = next(
+        (
+            str(c)
+            for c in (
+                Path.home() / "AI_Pi5" / "robot_trash_2",
+                Path.home() / "AI_Pi5",
+                Path.home() / "robot_trash_2" / "robot_trash_2",
+            )
+            if (c / "config.yaml").is_file()
+        ),
+        str(Path.home() / "AI_Pi5" / "robot_trash_2"),
+    )
+    parser.add_argument("--ai-dir", default=default_ai_dir)
     parser.add_argument("--ai-source", default="picam")
     parser.add_argument("--gps", action="store_true", help="Bật thêm node GPS thật khi kiểm thử")
     parser.add_argument("--dry-run-stm32", action="store_true", help="Chạy STM32 dry-run (không mở UART)")

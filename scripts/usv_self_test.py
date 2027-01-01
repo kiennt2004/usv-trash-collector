@@ -208,17 +208,28 @@ def _check_pca9685() -> Tuple[bool, str]:
             pass
 
 
+def _resolve_ai_dir() -> Path:
+    for cand in (
+        Path.home() / "AI_Pi5" / "robot_trash_2",
+        Path.home() / "AI_Pi5",
+        Path.home() / "robot_trash_2" / "robot_trash_2",
+    ):
+        if (cand / "ros2_usv_ai" / "usv_ai_node.py").is_file():
+            return cand
+    return Path.home() / "AI_Pi5" / "robot_trash_2"
+
+
 def _check_camera_ai(duration_s: float = 8.0) -> Tuple[bool, str]:
-    ai_dir = Path.home() / "robot_trash_2" / "robot_trash_2"
+    ai_dir = _resolve_ai_dir()
     ai_script = ai_dir / "ros2_usv_ai" / "usv_ai_node.py"
     if not ai_script.is_file():
         return False, f"Khong tim thay {ai_script}"
 
-    venv_act = ai_dir / ".venv" / "bin" / "activate"
+    venv_py = ai_dir / ".venv" / "bin" / "python3"
+    py_bin = str(venv_py) if venv_py.is_file() else "python3"
     cmd_str = (
         f"source /opt/ros/jazzy/setup.bash && source {WS_DIR}/install/setup.bash && "
-        f"{f'source {venv_act} && ' if venv_act.is_file() else ''}"
-        f"cd {ai_dir} && exec python3 {ai_script} --source picam"
+        f"cd {ai_dir} && exec {py_bin} {ai_script} --source picam"
     )
     ai_proc = subprocess.Popen(
         ["bash", "-lc", cmd_str],

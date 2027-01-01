@@ -16,8 +16,22 @@ set -euo pipefail
 
 SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 WS_DIR="$(cd "$(dirname "${SCRIPT_PATH}")/.." && pwd)"
-AI_SCRIPT="${HOME}/robot_trash_2/robot_trash_2/ros2_usv_ai/usv_ai_node.py"
-AI_VENV="${HOME}/robot_trash_2/robot_trash_2/.venv/bin/activate"
+_resolve_ai_dir() {
+  local cand
+  for cand in \
+    "${HOME}/AI_Pi5/robot_trash_2" \
+    "${HOME}/AI_Pi5" \
+    "${HOME}/robot_trash_2/robot_trash_2"; do
+    if [[ -f "${cand}/ros2_usv_ai/usv_ai_node.py" ]]; then
+      echo "${cand}"
+      return 0
+    fi
+  done
+  echo "${HOME}/AI_Pi5/robot_trash_2"
+}
+AI_DIR="$(_resolve_ai_dir)"
+AI_SCRIPT="${AI_DIR}/ros2_usv_ai/usv_ai_node.py"
+AI_PYTHON="${AI_DIR}/.venv/bin/python3"
 AI_PREVIEW_LAUNCHER="${WS_DIR}/scripts/usv_ai_with_preview.py"
 STM32_PORT="${STM32_PORT:-/dev/ttyAMA0}"
 STM32_BAUD="${STM32_BAUD:-921600}"
@@ -1117,13 +1131,11 @@ cmd_real() {
   _USV_BAG_PID="$(start_bag_recorder "${bag_mode}" "${bag_label}")"
 
   if [[ "${with_ai}" == "true" ]]; then
-    if [[ -f "${AI_SCRIPT}" && -f "${AI_VENV}" ]]; then
+    if [[ -f "${AI_SCRIPT}" && -x "${AI_PYTHON}" ]]; then
       if [[ -f "${AI_PREVIEW_LAUNCHER}" && "${ai_web_port}" != "0" ]]; then
         echo "[USV] Khởi động Camera AI + Web Preview MJPEG :${ai_web_port} (${AI_SCRIPT} --source ${ai_source})..."
         (
-          # shellcheck disable=SC1090
-          source "${AI_VENV}"
-          exec python3 "${AI_PREVIEW_LAUNCHER}" \
+          exec "${AI_PYTHON}" "${AI_PREVIEW_LAUNCHER}" \
             --ai-script "${AI_SCRIPT}" \
             --web-port "${ai_web_port}" \
             -- --source "${ai_source}" --rate-hz "${ai_rate_hz}"
@@ -1131,15 +1143,13 @@ cmd_real() {
       else
         echo "[USV] Khởi động Camera AI (${AI_SCRIPT} --source ${ai_source} --rate-hz ${ai_rate_hz})..."
         (
-          # shellcheck disable=SC1090
-          source "${AI_VENV}"
-          cd "$(dirname "${AI_SCRIPT}")/.." || true
-          exec python3 "${AI_SCRIPT}" --source "${ai_source}" --rate-hz "${ai_rate_hz}"
+          cd "${AI_DIR}" || true
+          exec "${AI_PYTHON}" "${AI_SCRIPT}" --source "${ai_source}" --rate-hz "${ai_rate_hz}"
         ) &
       fi
       _USV_AI_PID=$!
     else
-      echo "[CẢNH BÁO] Không tìm thấy usv_ai_node.py hoặc .venv -> bỏ qua Camera AI."
+      echo "[CẢNH BÁO] Không tìm thấy ${AI_SCRIPT} hoặc ${AI_PYTHON} -> bỏ qua Camera AI."
     fi
   fi
 

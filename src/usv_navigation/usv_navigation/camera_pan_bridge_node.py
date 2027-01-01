@@ -147,7 +147,7 @@ class PerceptionBridgeConfig:
 
     cam_x_mount_m: float = 0.14
     cam_y_mount_m: float = 0.0
-    cam_z_mount_m: float = 0.163
+    cam_z_mount_m: float = 0.27
     max_stale_age_sec: float = 0.35
     max_collectible_width_m: float = 0.18
     lateral_point_spacing_m: float = 0.06
@@ -876,7 +876,7 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         self.declare_parameter("publish_rate_hz", 10.0)
         self.declare_parameter("camera_x_mount_m", 0.14)
         self.declare_parameter("camera_y_mount_m", 0.0)
-        self.declare_parameter("camera_z_mount_m", 0.163)
+        self.declare_parameter("camera_z_mount_m", 0.27)
         self.declare_parameter("max_stale_age_sec", 0.35)
         self.declare_parameter("max_collectible_width_m", 0.18)
         self.declare_parameter("lateral_point_spacing_m", 0.06)

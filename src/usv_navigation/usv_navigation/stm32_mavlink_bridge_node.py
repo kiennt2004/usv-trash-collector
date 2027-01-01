@@ -117,7 +117,7 @@ class Stm32BridgeConfig:
     servo_slew_deg_per_s: float = 90.0
     pan_sign: float = 1.0
     cam_x_mount_m: float = 0.14
-    cam_z_mount_m: float = 0.163
+    cam_z_mount_m: float = 0.27
     cmd_timeout_sec: float = 0.25
     tx_rate_hz: float = 20.0
     rx_rate_hz: float = 100.0
@@ -359,7 +359,7 @@ class Stm32MavlinkBridgeNode(Node):  # type: ignore[misc]
         self.declare_parameter("servo_slew_deg_per_s", 90.0)
         self.declare_parameter("pan_sign", 1.0)
         self.declare_parameter("cam_x_mount_m", 0.14)
-        self.declare_parameter("cam_z_mount_m", 0.163)
+        self.declare_parameter("cam_z_mount_m", 0.27)
         self.declare_parameter("cmd_timeout_sec", 0.25)
         self.declare_parameter("tx_rate_hz", 20.0)
         self.declare_parameter("rx_rate_hz", 100.0)

@@ -692,7 +692,9 @@ class GpsWebMapNode(Node):  # type: ignore[misc]
             d = json.loads(msg.data)
             with self.shared.lock:
                 self.shared.armed = bool(d.get("armed_req", False))
-                self.shared.estop = bool(d.get("estop", self.shared.estop))
+                self.shared.estop = bool(
+                    d.get("emergency_stop", d.get("estop", self.shared.estop))
+                )
         except Exception:  # noqa: BLE001
             pass
 
@@ -703,9 +705,14 @@ class GpsWebMapNode(Node):  # type: ignore[misc]
     def _on_env(self, msg: Any) -> None:
         st_map = {0: "READY", 1: "RUNNING", 2: "DEGRADED", 3: "FAULT"}
         st = st_map.get(int(getattr(msg, "system_status", -1)), "?")
-        n_obj = len(getattr(msg, "objects", []))
+        objs = getattr(msg, "objects", []) or []
+        n_trash = sum(1 for o in objs if int(getattr(o, "class_id", 0)) == 0)
+        if bool(getattr(msg, "person_alert", False)):
+            ai_txt = f"{st} (CẢNH BÁO NGƯỜI!)"
+        else:
+            ai_txt = f"{st} ({n_trash} rác)"
         with self.shared.lock:
-            self.shared.ai_status = f"{st} ({n_obj} rác)"
+            self.shared.ai_status = ai_txt
 
     def destroy_node(self) -> None:
         try:

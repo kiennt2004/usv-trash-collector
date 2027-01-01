@@ -7,7 +7,9 @@ import json
 import threading
 import urllib.request
 
-from usv_navigation.gps_web_map_node import TrackerState, make_handler
+from types import SimpleNamespace
+
+from usv_navigation.gps_web_map_node import GpsWebMapNode, TrackerState, make_handler
 
 
 def test_web_dashboard_state_and_control_endpoints() -> None:
@@ -58,3 +60,34 @@ def test_web_dashboard_state_and_control_endpoints() -> None:
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_web_bridge_emergency_stop_and_env_class_filtering() -> None:
+    dummy = SimpleNamespace(shared=TrackerState())
+    GpsWebMapNode._on_bridge(
+        dummy,
+        SimpleNamespace(data=json.dumps({"armed_req": False, "emergency_stop": True})),
+    )
+    assert dummy.shared.estop is True
+    assert dummy.shared.armed is False
+
+    # 1 trash + 2 obstacles -> must report "1 rác", not "3 rác"
+    env_ok = SimpleNamespace(
+        system_status=1,
+        person_alert=False,
+        objects=[
+            SimpleNamespace(class_id=0),
+            SimpleNamespace(class_id=1),
+            SimpleNamespace(class_id=1),
+        ],
+    )
+    GpsWebMapNode._on_env(dummy, env_ok)
+    assert dummy.shared.ai_status == "RUNNING (1 rác)"
+
+    env_person = SimpleNamespace(
+        system_status=1,
+        person_alert=True,
+        objects=[SimpleNamespace(class_id=2)],
+    )
+    GpsWebMapNode._on_env(dummy, env_person)
+    assert dummy.shared.ai_status == "RUNNING (CẢNH BÁO NGƯỜI!)"

@@ -306,6 +306,7 @@ class GpsNmeaNode(Node):  # type: ignore[misc]
         self.declare_parameter("dry_run_lon_deg", 105.84340)
         self.declare_parameter("record_csv", True)
         self.declare_parameter("max_track_points", 2000)
+        self.declare_parameter("publish_when_disconnected", False)
 
         self.requested_port = str(self.get_parameter("port").value).strip()
         self.baud = int(self.get_parameter("baud").value)
@@ -315,10 +316,14 @@ class GpsNmeaNode(Node):  # type: ignore[misc]
         self.dry_lat0 = float(self.get_parameter("dry_run_lat_deg").value)
         self.dry_lon0 = float(self.get_parameter("dry_run_lon_deg").value)
         self.max_track_points = max(10, int(self.get_parameter("max_track_points").value))
+        self.publish_when_disconnected = bool(
+            self.get_parameter("publish_when_disconnected").value
+        )
 
         self.parser = NmeaParserCore()
         self.ser = None
         self.active_port: str = ""
+        self._last_open_attempt_sec: float = 0.0
         self._start_mono = time.monotonic()
         self._datum_latlon: Optional[Tuple[float, float]] = None
         self._track_poses: List[PoseStamped] = []
@@ -383,7 +388,12 @@ class GpsNmeaNode(Node):  # type: ignore[misc]
             return
 
         if self.ser is None:
-            return
+            now_retry = time.monotonic()
+            if (now_retry - self._last_open_attempt_sec) >= 3.0:
+                self._last_open_attempt_sec = now_retry
+                self._try_open_serial()
+            if self.ser is None:
+                return
 
         now_s = time.monotonic()
         try:
@@ -404,6 +414,9 @@ class GpsNmeaNode(Node):  # type: ignore[misc]
             self.active_port = ""
 
     def _publish_step(self) -> None:
+        if not self.dry_run and self.ser is None and not self.publish_when_disconnected:
+            # Không ghi đè NO_FIX lên /gps/fix và /gps/status của stm32_mavlink_bridge khi không cắm USB GPS
+            return
         now_ros = self.get_clock().now().to_msg()
         now_s = time.monotonic()
         st = self.parser.state
@@ -487,6 +500,7 @@ class GpsNmeaNode(Node):  # type: ignore[misc]
             "lon": round(st.lon, 7) if st.lon is not None else None,
             "alt_m": round(st.alt_m, 2),
             "sats": int(st.satellites),
+            "satellites": int(st.satellites),
             "hdop": round(st.hdop, 2),
             "speed_mps": round(st.speed_mps, 3),
             "course_deg": round(st.course_deg, 1),

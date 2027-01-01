@@ -306,6 +306,7 @@ _usv_ctl_action() {
   local action="$1"
   source_ros
   python3 - "${action}" <<'PYEOF'
+import os
 import sys
 import time
 import rclpy
@@ -348,16 +349,19 @@ def call_bool(cli, val: bool, label: str) -> None:
 
 
 try:
-    # Chờ DDS ghép cặp đầy đủ với cả 4 node (mission_manager, guidance, reverse_gate, stm32_bridge)
+    # Chờ DDS ghép cặp đầy đủ với tất cả node nhận /usv/auto_mode:
+    # real (DOMAIN!=10) có 5 node: mission_manager, guidance, reverse_gate, stm32_bridge, camera_pan_bridge
+    # sim  (DOMAIN==10) có 4 node: mission_manager, guidance, reverse_gate, camera_pan_bridge
+    expected_subs = 4 if os.environ.get("ROS_DOMAIN_ID", "0") == "10" else 5
     t_wait = time.monotonic()
     while time.monotonic() - t_wait < 2.5:
         rclpy.spin_once(node, timeout_sec=0.05)
-        if pub_auto.get_subscription_count() >= 4:
+        if pub_auto.get_subscription_count() >= expected_subs:
             break
     spin_wait(0.15)
     n_sub = pub_auto.get_subscription_count()
-    if n_sub < 4:
-        print(f"  [WARN] /usv/auto_mode mới thấy {n_sub}/4 node (có thể 1 node chưa khởi động xong).")
+    if n_sub < expected_subs:
+        print(f"  [WARN] /usv/auto_mode mới thấy {n_sub}/{expected_subs} node (có thể 1 node chưa khởi động xong).")
 
     if action == "start":
         for _ in range(4):
@@ -975,6 +979,7 @@ cmd_real() {
   local ai_rate_hz="8.0"
   local ai_web_port="8089"
   local gps="false"
+  local usb_gps="false"
   local gps_port="auto"
   local gps_baud="9600"
   local gps_dry="false"
@@ -1011,11 +1016,11 @@ cmd_real() {
       --ai-web-port=*) ai_web_port="${1#*=}"; shift ;;
       --no-ai-preview) ai_web_port="0"; shift ;;
       --gps)          gps="true"; gps_map="true"; shift ;;
-      --gps-port)     gps="true"; gps_port="${2:-auto}"; shift 2 ;;
-      --gps-port=*)   gps="true"; gps_port="${1#*=}"; shift ;;
+      --gps-port)     gps="true"; usb_gps="true"; gps_port="${2:-auto}"; shift 2 ;;
+      --gps-port=*)   gps="true"; usb_gps="true"; gps_port="${1#*=}"; shift ;;
       --gps-baud)     gps_baud="${2:-9600}"; shift 2 ;;
       --gps-baud=*)   gps_baud="${1#*=}"; shift ;;
-      --gps-dry-run)  gps="true"; gps_dry="true"; gps_map="true"; shift ;;
+      --gps-dry-run)  gps="true"; usb_gps="true"; gps_dry="true"; gps_map="true"; shift ;;
       --map)          gps_map="true"; shift ;;
       --no-map)       gps_map="false"; shift ;;
       --no-trip-log)  trip_log="false"; shift ;;
@@ -1193,6 +1198,7 @@ cmd_real() {
     "stm32_baud:=${baud}" \
     "force_dry_run:=${dry_run}" \
     "enable_gps:=${gps}" \
+    "enable_usb_gps:=${usb_gps}" \
     "gps_port:=${gps_port}" \
     "gps_baud:=${gps_baud}" \
     "gps_dry_run:=${gps_dry}" \

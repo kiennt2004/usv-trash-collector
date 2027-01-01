@@ -7,8 +7,10 @@ import csv
 import json
 import math
 from pathlib import Path
+from types import SimpleNamespace
 
-from usv_navigation.trip_logger_node import TripLoggerCore, haversine_m
+from usv_navigation.gps_nmea_node import GpsNmeaNode
+from usv_navigation.trip_logger_node import TripLoggerCore, TripLoggerNode, haversine_m
 
 
 def test_zero_numpy_in_trip_logger() -> None:
@@ -78,3 +80,32 @@ def test_real_gps_logging_and_geojson_export(tmp_path: Path) -> None:
     gj = json.loads(logger.geojson_path.read_text(encoding="utf-8"))
     assert gj["type"] == "FeatureCollection"
     assert len(gj["features"][0]["geometry"]["coordinates"]) == 2
+
+
+def test_trip_logger_accepts_sats_and_disconnected_usb_gps_stays_silent() -> None:
+    dummy_trip = SimpleNamespace(_sats=0, _hdop=99.9)
+    TripLoggerNode._on_gps_status(
+        dummy_trip, SimpleNamespace(data=json.dumps({"sats": 12, "hdop": 0.69}))
+    )
+    assert dummy_trip._sats == 12
+    assert math.isclose(dummy_trip._hdop, 0.69, abs_tol=1e-6)
+
+    published: list[object] = []
+    dummy_gps = SimpleNamespace(
+        dry_run=False,
+        ser=None,
+        publish_when_disconnected=False,
+        fix_pub=SimpleNamespace(publish=lambda m: published.append(m)),
+        status_pub=SimpleNamespace(publish=lambda m: published.append(m)),
+    )
+    GpsNmeaNode._publish_step(dummy_gps)
+    assert published == []
+
+    # Verify usv_stm32_real.launch.py separates enable_usb_gps and aligns 0.75s AI timeouts
+    launch_src = (
+        Path(__file__).resolve().parent.parent / "launch" / "usv_stm32_real.launch.py"
+    ).read_text(encoding="utf-8")
+    assert "DeclareLaunchArgument('enable_usb_gps', default_value='false')" in launch_src
+    assert "'max_stale_age_sec': 0.75" in launch_src
+    assert "'trash_obs_timeout_sec': 0.75" in launch_src
+    assert "'stale_env_timeout_sec': 0.75" in launch_src

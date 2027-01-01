@@ -36,6 +36,7 @@ def generate_launch_description() -> LaunchDescription:
     force_dry_run = LaunchConfiguration('force_dry_run')
     enable_ekf = LaunchConfiguration('enable_ekf')
     enable_gps = LaunchConfiguration('enable_gps')
+    enable_usb_gps = LaunchConfiguration('enable_usb_gps')
     gps_port = LaunchConfiguration('gps_port')
     gps_baud = LaunchConfiguration('gps_baud')
     gps_dry_run = LaunchConfiguration('gps_dry_run')
@@ -59,6 +60,9 @@ def generate_launch_description() -> LaunchDescription:
     use_ekf_gps = PythonExpression([
         "'", enable_ekf, "'.lower() == 'true' and '", enable_gps, "'.lower() == 'true'",
     ])
+    use_usb_gps = PythonExpression([
+        "'", enable_usb_gps, "'.lower() == 'true' or '", gps_dry_run, "'.lower() == 'true'",
+    ])
 
     lifecycle_nodes = [
         'controller_server',
@@ -73,6 +77,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument('force_dry_run', default_value='false'),
         DeclareLaunchArgument('enable_ekf', default_value='true'),
         DeclareLaunchArgument('enable_gps', default_value='true'),
+        DeclareLaunchArgument('enable_usb_gps', default_value='false'),
         DeclareLaunchArgument('gps_port', default_value='auto'),
         DeclareLaunchArgument('gps_baud', default_value='9600'),
         DeclareLaunchArgument('gps_dry_run', default_value='false'),
@@ -127,6 +132,7 @@ def generate_launch_description() -> LaunchDescription:
             remappings=[('odometry/filtered', '/odom')],
             condition=IfCondition(enable_ekf),
         ),
+        # Dự phòng đọc GPS USB-TTL nối thẳng Pi 5 (mặc định TẮT vì GPS chính đi qua STM32 USART3 -> stm32_mavlink_bridge)
         Node(
             package='usv_navigation',
             executable='gps_nmea_node',
@@ -137,7 +143,7 @@ def generate_launch_description() -> LaunchDescription:
                 'baud': gps_baud,
                 'force_dry_run': gps_dry_run,
             }],
-            condition=IfCondition(enable_gps),
+            condition=IfCondition(use_usb_gps),
         ),
         Node(
             package='usv_navigation',
@@ -162,7 +168,7 @@ def generate_launch_description() -> LaunchDescription:
         ),
 
         # 4. Cầu nối tri nhận Camera AI + Điều khiển Waveshare Pan-Tilt HAT (PCA9685 @ I2C1 0x40)
-        #    MG90S (CH0) xoay ngang ±85° (slew 90°/s); SG90 (CH1) khóa cứng 0°.
+        #    MG90S (CH0) xoay ngang ±85° (slew 90°/s); SG90 (CH1) khóa cứng +15°.
         Node(
             package='usv_navigation',
             executable='camera_pan_bridge',
@@ -227,6 +233,7 @@ def generate_launch_description() -> LaunchDescription:
                     'enabled': True,
                     'auto_on_start': False,
                     'cmd_vel_topic': '/cmd_vel_nav',
+                    'trash_obs_timeout_sec': 0.75,
                 },
             ],
             condition=IfCondition(use_ilos),
@@ -294,7 +301,14 @@ def generate_launch_description() -> LaunchDescription:
             executable='mission_manager',
             name='mission_manager',
             output='screen',
-            parameters=[params_file, {'use_sim_time': False, 'auto_on_start': False}],
+            parameters=[
+                params_file,
+                {
+                    'use_sim_time': False,
+                    'auto_on_start': False,
+                    'stale_env_timeout_sec': 0.75,
+                },
+            ],
             condition=IfCondition(enable_mission),
         ),
 

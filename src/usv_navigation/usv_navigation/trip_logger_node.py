@@ -358,7 +358,7 @@ class TripLoggerNode(Node):  # type: ignore[misc]
     def _on_gps_status(self, msg: String) -> None:
         try:
             d = json.loads(msg.data)
-            self._sats = int(d.get("satellites", self._sats))
+            self._sats = int(d.get("sats", d.get("satellites", self._sats)))
             self._hdop = float(d.get("hdop", self._hdop))
         except Exception:  # noqa: BLE001
             pass

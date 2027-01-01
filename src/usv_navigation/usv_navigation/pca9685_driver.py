@@ -120,6 +120,7 @@ class Pca9685PanTiltDriver:
         self.present_pan_rad: float = 0.0
         self.omega_pan_rad_s: float = 0.0
         self.is_pan_moving: bool = False
+        self.pwm_released: bool = False
 
         self._bus: Any = bus_obj
         self.dry_run: bool = True
@@ -170,10 +171,38 @@ class Pca9685PanTiltDriver:
         except Exception:  # noqa: BLE001
             pass
 
+    def _write_channel_off(self, channel: int) -> None:
+        """Ghi bit FULL_OFF (0x10) lên thanh ghi OFF_H để nhả hoàn toàn xung PWM servo."""
+        if self._bus is None:
+            return
+        reg = _REG_LED0_ON_L + 4 * int(channel)
+        try:
+            self._bus.write_i2c_block_data(self.address, reg, [0, 0, 0, 0x10])
+        except Exception:  # noqa: BLE001
+            pass
+
+    def release_pwm(self) -> Pca9685ServoState:
+        """Nhả xung PWM cả 2 kênh Pan & Tilt (chống nóng, chống rè servo khi dừng/DISARM)."""
+        self.omega_pan_rad_s = 0.0
+        self.is_pan_moving = False
+        if not self.pwm_released:
+            self._write_channel_off(self.pan_channel)
+            self._write_channel_off(self.tilt_channel)
+            self.pwm_released = True
+        return Pca9685ServoState(
+            pan_angle_rad=self.present_pan_rad,
+            tilt_angle_rad=math.radians(self.tilt_fixed_deg),
+            omega_pan_rad_s=0.0,
+            is_pan_moving=False,
+            pan_pulse_us=0.0,
+            tilt_pulse_us=0.0,
+        )
+
     def set_goal_angle_rad(self, angle_rad: float) -> None:
         self.goal_pan_rad = clamp(float(angle_rad), -self.max_pan_rad, self.max_pan_rad)
 
     def step(self, dt_s: float) -> Pca9685ServoState:
+        self.pwm_released = False
         dt = max(1e-4, float(dt_s))
         err = self.goal_pan_rad - self.present_pan_rad
         max_step = self.max_speed_rad_s * dt
@@ -211,6 +240,8 @@ class Pca9685PanTiltDriver:
         )
 
     def close(self) -> None:
+        if self._bus is not None:
+            self.release_pwm()
         if self._bus is not None and hasattr(self._bus, "close"):
             try:
                 self._bus.close()

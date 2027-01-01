@@ -189,6 +189,7 @@ def generate_launch_description() -> LaunchDescription:
                     'min_trash_confidence': 0.40,
                     'max_stale_age_sec': 0.75,
                     'publish_camera_tf': True,
+                    'auto_on_start': False,
                     'force_dry_run': force_dry_run,
                 },
             ],

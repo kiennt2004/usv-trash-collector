@@ -80,3 +80,19 @@ def test_dry_run_mode_without_hardware() -> None:
     assert math.isclose(math.degrees(st.pan_angle_rad), -9.0, abs_tol=1e-3)
     assert st.is_pan_moving
     assert math.isclose(st.tilt_pulse_us, 1500.0, abs_tol=1e-6)
+
+
+def test_release_pwm_sets_full_off_and_step_reengages() -> None:
+    bus = _FakeSMBus()
+    drv = Pca9685PanTiltDriver(address=0x40, pan_channel=0, tilt_channel=1, bus_obj=bus)
+    st_off = drv.release_pwm()
+    assert drv.pwm_released
+    assert not st_off.is_pan_moving
+    assert st_off.pan_pulse_us == 0.0 and st_off.tilt_pulse_us == 0.0
+    assert bus.blocks[(0x40, 0x06)] == [0, 0, 0, 0x10]
+    assert bus.blocks[(0x40, 0x0A)] == [0, 0, 0, 0x10]
+
+    # Khi bật auto lại, step() cấp xung bình thường
+    st_on = drv.step(0.02)
+    assert not drv.pwm_released
+    assert st_on.pan_pulse_us > 0.0 and st_on.tilt_pulse_us > 0.0

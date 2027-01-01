@@ -851,6 +851,7 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         self.declare_parameter("pca9685_tilt_fixed_deg", 0.0)
         self.declare_parameter("publish_camera_tf", False)
         self.declare_parameter("force_dry_run", False)
+        self.declare_parameter("auto_on_start", True)
         self.declare_parameter("max_pan_deg", 85.0)
         self.declare_parameter("max_pan_speed_rad_s", 2.4)
         self.declare_parameter("moving_omega_thresh_rad_s", 0.15)
@@ -1020,6 +1021,18 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         self.env_sub = self.create_subscription(
             EnvironmentState, "/usv/env_state", self._env_cb, 10
         )
+        self._auto_mode: bool = bool(self.get_parameter("auto_on_start").value)
+        self._parked_released: bool = False
+        from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+
+        auto_mode_qos = QoSProfile(
+            depth=1,
+            reliability=ReliabilityPolicy.RELIABLE,
+            durability=DurabilityPolicy.VOLATILE,
+        )
+        self.auto_mode_sub = self.create_subscription(
+            Bool, "/usv/auto_mode", self._auto_mode_cb, auto_mode_qos
+        )
 
         # --- Timers ---
         self.mount_timer = self.create_timer(self._mount_dt, self._mount_tick)
@@ -1081,6 +1094,18 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
     def _reverse_request_cb(self, msg: Bool) -> None:
         self._reverse_req_sec = self._now_sec() if bool(msg.data) else None
 
+    def _auto_mode_cb(self, msg: Bool) -> None:
+        want = bool(msg.data)
+        if want != self._auto_mode:
+            self._auto_mode = want
+            if want:
+                self._parked_released = False
+                self.get_logger().info("CameraPanBridge: AUTO ON -> kích hoạt xoay quét & IBVS.")
+            else:
+                self.get_logger().info(
+                    "CameraPanBridge: AUTO OFF (stop/rc) -> trả cổ camera về 0° và nhả xung PWM."
+                )
+
     def _env_cb(self, msg: EnvironmentState) -> None:
         now_sec = self._now_sec()
         alert_now = bool(getattr(msg, "person_alert", False))
@@ -1092,7 +1117,7 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         if res.emergency_stop:
             self._publish_emergency_zero_twist()
             return
-        if res.stale_rejected:
+        if res.stale_rejected or not self._auto_mode:
             return
         cur_pan = self._ext_pan_rad if self.external_mount_driver else self.driver.present_pan_rad
         self.pan_controller.ingest_env_objects_for_ibvs(
@@ -1115,28 +1140,45 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
         cur_moving = (
             self._ext_pan_moving if self.external_mount_driver else self.driver.is_pan_moving
         )
-        desired_pan, _mode = self.pan_controller.step(
-            now_sec=now_sec,
-            current_pan_rad=cur_pan,
-            is_pan_moving=cur_moving,
-        )
-        # Khi guidance xin lùi mà phía sau chưa được nhìn: xoay camera sang bên chưa thấy
-        # (trừ lúc mission_manager đang quét 360° có quyền tuyệt đối).
-        if (
-            self._reverse_req_sec is not None
-            and (now_sec - self._reverse_req_sec) <= self._reverse_req_timeout
-            and self.pan_controller.mission_state != STATE_SCAN_360
-        ):
-            side = self.perception.rear_unseen_side(now_sec)
-            if side != 0:
-                desired_pan = float(side) * self.max_pan_rad
 
-        self.pan_cmd_deg_pub.publish(Float32(data=float(math.degrees(desired_pan))))
-        if self.external_mount_driver or self.mount_pub is None:
-            return
+        if not self._auto_mode:
+            desired_pan = 0.0
+            self.pan_cmd_deg_pub.publish(Float32(data=0.0))
+            if self.external_mount_driver or self.mount_pub is None:
+                return
+            if not self._parked_released and abs(self.driver.present_pan_rad) > 0.02:
+                self.driver.set_goal_angle_rad(0.0)
+                servo_state = self.driver.step(dt)
+            else:
+                self._parked_released = True
+                if hasattr(self.driver, "release_pwm"):
+                    servo_state = self.driver.release_pwm()
+                else:
+                    self.driver.set_goal_angle_rad(0.0)
+                    servo_state = self.driver.step(dt)
+        else:
+            desired_pan, _mode = self.pan_controller.step(
+                now_sec=now_sec,
+                current_pan_rad=cur_pan,
+                is_pan_moving=cur_moving,
+            )
+            # Khi guidance xin lùi mà phía sau chưa được nhìn: xoay camera sang bên chưa thấy
+            # (trừ lúc mission_manager đang quét 360° có quyền tuyệt đối).
+            if (
+                self._reverse_req_sec is not None
+                and (now_sec - self._reverse_req_sec) <= self._reverse_req_timeout
+                and self.pan_controller.mission_state != STATE_SCAN_360
+            ):
+                side = self.perception.rear_unseen_side(now_sec)
+                if side != 0:
+                    desired_pan = float(side) * self.max_pan_rad
 
-        self.driver.set_goal_angle_rad(desired_pan)
-        servo_state = self.driver.step(dt)
+            self.pan_cmd_deg_pub.publish(Float32(data=float(math.degrees(desired_pan))))
+            if self.external_mount_driver or self.mount_pub is None:
+                return
+
+            self.driver.set_goal_angle_rad(desired_pan)
+            servo_state = self.driver.step(dt)
         self.perception.record_mount_sample(
             timestamp_sec=now_sec,
             pan_angle_rad=servo_state.pan_angle_rad,

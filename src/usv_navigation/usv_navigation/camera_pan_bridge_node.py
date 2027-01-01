@@ -1043,7 +1043,7 @@ class CameraPanBridgeNode(Node):  # type: ignore[misc]
             if self.external_mount_driver
             else (
                 f"WAVESHARE PCA9685 HAT (I2C{self.driver.i2c_bus} 0x{self.driver.address:02x}, "
-                f"MG90S Pan CH{self.driver.pan_channel} / SG90 Tilt CH{self.driver.tilt_channel} locked 0°, "
+                f"MG90S Pan CH{self.driver.pan_channel} / SG90 Tilt CH{self.driver.tilt_channel} locked {self.driver.tilt_fixed_deg:+.0f}°, "
                 f"dry_run={self.driver.dry_run})"
                 if isinstance(self.driver, Pca9685PanTiltDriver)
                 else "SIM PAN SERVO (Gazebo dry-run)"

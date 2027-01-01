@@ -178,7 +178,7 @@ def generate_launch_description() -> LaunchDescription:
                     'pca9685_address': 0x40,
                     'pca9685_pan_channel': 0,
                     'pca9685_tilt_channel': 1,
-                    'pca9685_tilt_fixed_deg': 0.0,
+                    'pca9685_tilt_fixed_deg': 15.0,
                     'max_pan_speed_rad_s': 1.5708,
                     'enable_ibvs': True,
                     'ibvs_kp_rad_s': 0.65,

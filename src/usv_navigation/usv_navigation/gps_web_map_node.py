@@ -544,10 +544,16 @@ class GpsWebMapNode(Node):  # type: ignore[misc]
             durability=DurabilityPolicy.VOLATILE,
         )
         self._auto_pub = self.create_publisher(Bool, "/usv/auto_mode", volatile_qos)
+        self._person_pub = self.create_publisher(Bool, "/usv/person_alert", 10)
         self._estop_pub = self.create_publisher(Bool, "/usv/emergency_stop", 10)
         self._k1_pub = self.create_publisher(Bool, "/usv/relay_k1_enable", volatile_qos)
         self._k1_cli = self.create_client(SetBool, "/usv/set_relay_k1")
         self._arm_cli = self.create_client(SetBool, "/usv/set_arm")
+        self._burst_lock = threading.Lock()
+        self._burst_auto_val: Optional[bool] = None
+        self._burst_person_val: Optional[bool] = None
+        self._burst_estop_val: Optional[bool] = None
+        self._burst_remaining: int = 0
 
         self.create_subscription(String, "/gps/status", self._on_gps_status, 10)
         self.create_subscription(NavSatFix, "/gps/fix", self._on_gps_fix, 10)
@@ -560,6 +566,7 @@ class GpsWebMapNode(Node):  # type: ignore[misc]
             self.create_subscription(EnvironmentState, "/usv/env_state", self._on_env, 10)
 
         self.create_timer(2.0, self._poll_cpu_temp)
+        self.create_timer(0.15, self._burst_cmd_tick)
 
         self.server = ThreadingHTTPServer(
             (host, port),
@@ -575,25 +582,57 @@ class GpsWebMapNode(Node):  # type: ignore[misc]
             req.data = bool(value)
             client.call_async(req)
 
+    def _schedule_cmd_burst(
+        self,
+        auto_val: bool,
+        person_val: Optional[bool] = None,
+        estop_val: Optional[bool] = None,
+        repeats: int = 4,
+    ) -> None:
+        with self._burst_lock:
+            self._burst_auto_val = bool(auto_val)
+            self._burst_person_val = person_val
+            self._burst_estop_val = estop_val
+            self._burst_remaining = max(1, int(repeats))
+
+    def _burst_cmd_tick(self) -> None:
+        with self._burst_lock:
+            if self._burst_remaining <= 0 or self._burst_auto_val is None:
+                return
+            self._burst_remaining -= 1
+            auto_v = self._burst_auto_val
+            person_v = self._burst_person_val
+            estop_v = self._burst_estop_val
+        if person_v is not None:
+            self._person_pub.publish(Bool(data=person_v))
+        if estop_v is not None:
+            self._estop_pub.publish(Bool(data=estop_v))
+        self._auto_pub.publish(Bool(data=auto_v))
+
     def _handle_web_cmd(self, action: str) -> Tuple[bool, str]:
         if action == "start":
+            self._person_pub.publish(Bool(data=False))
             self._estop_pub.publish(Bool(data=False))
             self._k1_pub.publish(Bool(data=True))
             self._call_set_bool_async(self._k1_cli, True)
             self._call_set_bool_async(self._arm_cli, True)
             self._auto_pub.publish(Bool(data=True))
+            self._schedule_cmd_burst(auto_val=True, person_val=False, estop_val=False, repeats=4)
             with self.shared.lock:
                 self.shared.estop = False
             return True, "Đã bật TỰ HÀNH (đóng K1 + ARM)"
         if action == "rc":
             self._auto_pub.publish(Bool(data=False))
+            self._schedule_cmd_burst(auto_val=False, repeats=3)
             self._call_set_bool_async(self._arm_cli, False)
             self._k1_pub.publish(Bool(data=False))
             self._call_set_bool_async(self._k1_cli, False)
             return True, "Đã trả quyền LÁI TAY RC (nhả K1)"
         if action == "estop":
+            self._person_pub.publish(Bool(data=True))
             self._estop_pub.publish(Bool(data=True))
             self._auto_pub.publish(Bool(data=False))
+            self._schedule_cmd_burst(auto_val=False, person_val=True, estop_val=True, repeats=4)
             self._call_set_bool_async(self._arm_cli, False)
             self._k1_pub.publish(Bool(data=False))
             self._call_set_bool_async(self._k1_cli, False)

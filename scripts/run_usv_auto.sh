@@ -335,7 +335,15 @@ def call_bool(cli, val: bool, label: str) -> None:
 
 try:
     # Chờ DDS ghép cặp đầy đủ với cả 4 node (mission_manager, guidance, reverse_gate, stm32_bridge)
-    spin_wait(0.45)
+    t_wait = time.monotonic()
+    while time.monotonic() - t_wait < 2.5:
+        rclpy.spin_once(node, timeout_sec=0.05)
+        if pub_auto.get_subscription_count() >= 4:
+            break
+    spin_wait(0.15)
+    n_sub = pub_auto.get_subscription_count()
+    if n_sub < 4:
+        print(f"  [WARN] /usv/auto_mode mới thấy {n_sub}/4 node (có thể 1 node chưa khởi động xong).")
 
     if action == "start":
         for _ in range(4):
@@ -344,9 +352,9 @@ try:
             spin_wait(0.06)
         call_bool(cli_k1, True, "/usv/set_relay_k1")
         call_bool(cli_arm, True, "/usv/set_arm")
-        for _ in range(4):
+        for _ in range(5):
             pub_auto.publish(Bool(data=True))
-            spin_wait(0.06)
+            spin_wait(0.08)
     elif action in ("stop", "rc"):
         for _ in range(4):
             pub_auto.publish(Bool(data=False))

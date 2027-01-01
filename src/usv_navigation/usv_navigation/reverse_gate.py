@@ -422,7 +422,20 @@ class ReverseGateNode(Node):  # type: ignore[misc]
         )
 
     def _cmd_cb(self, msg: Twist) -> None:
-        dec = self.core.filter_cmd_vel(msg.linear.x, msg.angular.z, self._now_sec())
+        now_sec = self._now_sec()
+        dec = self.core.filter_cmd_vel(msg.linear.x, msg.angular.z, now_sec)
+        if (
+            dec.reason == "DISARMED_OR_ALERT"
+            and (abs(float(msg.linear.x)) > 1e-3 or abs(float(msg.angular.z)) > 1e-3)
+        ):
+            last_w = getattr(self, "_last_disarm_warn_sec", -1e9)
+            if (now_sec - last_w) >= 3.0:
+                self._last_disarm_warn_sec = now_sec
+                self.get_logger().warn(
+                    f"ReverseGate cắt cmd_vel_nav=({msg.linear.x:.2f}, {msg.angular.z:.2f}) -> (0, 0) "
+                    f"vì armed={self.core.armed}, person_alert={self.core.person_alert} "
+                    "(chạy lại 'usv start' để đồng bộ /usv/auto_mode)."
+                )
         out = Twist()
         out.linear.x = dec.vx_out
         out.angular.z = dec.wz_out

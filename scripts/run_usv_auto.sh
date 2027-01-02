@@ -160,19 +160,42 @@ with open(base_yaml, "r", encoding="utf-8") as f:
 mm = data.setdefault("mission_manager", {}).setdefault("ros__parameters", {})
 gn = data.setdefault("guidance_node", {}).setdefault("ros__parameters", {})
 
+bounds = bounds.strip()
 if bounds:
-    parts = [float(x.strip()) for x in bounds.split(",")]
+    # Hỗ trợ cả dạng "0,10,-5,5", "0, 10, -5, 5,", "0 10 -5 5" và viết tắt "10x10" (-> 0,10,-5,5)
+    import re as _re
+    m_wh = _re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)\s*[xX×]\s*([0-9]+(?:\.[0-9]+)?)", bounds)
+    if m_wh:
+        w_m, h_m = float(m_wh.group(1)), float(m_wh.group(2))
+        parts = [0.0, w_m, -0.5 * h_m, 0.5 * h_m]
+    else:
+        tokens = [t for t in _re.split(r"[\s,;]+", bounds) if t]
+        try:
+            parts = [float(t) for t in tokens]
+        except ValueError as exc:
+            raise SystemExit(
+                f"[LỖI] --bounds '{bounds}' không hợp lệ ({exc})! "
+                "Dùng dạng 'x0,x1,y0,y1' (vd: 0,10,-5,5) hoặc '10x10'."
+            )
     if len(parts) != 4 or parts[1] <= parts[0] or parts[3] <= parts[2]:
         raise SystemExit(
-            f"[LỖI] --bounds '{bounds}' không hợp lệ! Cần 'x_min,x_max,y_min,y_max' với max > min."
+            f"[LỖI] --bounds '{bounds}' không hợp lệ! Cần 'x_min,x_max,y_min,y_max' với max > min (vd: 0,10,-5,5)."
         )
     mm["mission_x_min"] = parts[0]
     mm["mission_x_max"] = parts[1]
     mm["mission_y_min"] = parts[2]
     mm["mission_y_max"] = parts[3]
 
+gps_box = gps_box.strip()
 if gps_box:
-    gparts = [float(x.strip()) for x in gps_box.split(",")]
+    import re as _re
+    gtokens = [t for t in _re.split(r"[\s,;]+", gps_box) if t]
+    try:
+        gparts = [float(t) for t in gtokens]
+    except ValueError as exc:
+        raise SystemExit(
+            f"[LỖI] --gps-box '{gps_box}' không hợp lệ ({exc})! Cần 'lat0,lon0,lat1,lon1'."
+        )
     if len(gparts) != 4:
         raise SystemExit(
             f"[LỖI] --gps-box '{gps_box}' không hợp lệ! Cần 'lat0,lon0,lat1,lon1'."
@@ -1398,10 +1421,13 @@ MENU
     read -r -p "Chọn số [0-19]: " choice || return 0
     case "${choice}" in
       1)
-        read -r -p "Vùng quét mét x0,x1,y0,y1 (Enter để mặc định, vd: 0,12,-3,3): " bnd || true
+        read -r -p "Vùng quét mét x0,x1,y0,y1 hoặc WxH (Enter để mặc định, vd: 0,10,-5,5 hoặc 10x10): " bnd || true
         read -r -p "Bật GPS ngoài trời? [y/N]: " gflag || true
         read -r -p "Ghi rosbag đầy đủ? (nhập nhãn vd: ho1, Enter để bỏ qua): " blabel || true
         read -r -p "Cờ thêm (Enter để mặc định, vd: --phase2 --sweep x): " extra || true
+        bnd="${bnd#"${bnd%%[![:space:]]*}"}"; bnd="${bnd%"${bnd##*[![:space:]]}"}"
+        gflag="${gflag#"${gflag%%[![:space:]]*}"}"; gflag="${gflag%"${gflag##*[![:space:]]}"}"
+        blabel="${blabel#"${blabel%%[![:space:]]*}"}"; blabel="${blabel%"${blabel##*[![:space:]]}"}"
         local m1_args=(--tmux)
         [[ -n "${bnd}" ]] && m1_args+=(--bounds "${bnd}")
         [[ "${gflag}" == "y" || "${gflag}" == "Y" ]] && m1_args+=(--gps)
@@ -1412,8 +1438,12 @@ MENU
       2)
         read -r -p "IP laptop trên bờ cho Wi-Fi Watchdog (vd: 192.168.100.6, Enter để tắt): " lip || true
         read -r -p "Bật GPS ngoài trời (--gps)? [Y/n]: " gflag || true
-        read -r -p "Khoanh vùng (vd: 0,15,-4,4 hoặc Enter để mặc định): " bnd || true
+        read -r -p "Khoanh vùng (vd: 0,10,-5,5 hoặc 10x10, Enter để mặc định): " bnd || true
         read -r -p "Nhãn ghi ros2 bag 26 topic (Enter = wet_test): " blabel || true
+        lip="${lip#"${lip%%[![:space:]]*}"}"; lip="${lip%"${lip##*[![:space:]]}"}"
+        gflag="${gflag#"${gflag%%[![:space:]]*}"}"; gflag="${gflag%"${gflag##*[![:space:]]}"}"
+        bnd="${bnd#"${bnd%%[![:space:]]*}"}"; bnd="${bnd%"${bnd##*[![:space:]]}"}"
+        blabel="${blabel#"${blabel%%[![:space:]]*}"}"; blabel="${blabel%"${blabel##*[![:space:]]}"}"
         local m2_args=(--tmux --bag-full "${blabel:-wet_test}")
         [[ "${gflag}" != "n" && "${gflag}" != "N" ]] && m2_args+=(--gps)
         [[ -n "${lip}" ]] && m2_args+=(--wifi-watchdog "${lip}")

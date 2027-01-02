@@ -168,7 +168,7 @@ def generate_launch_description() -> LaunchDescription:
         ),
 
         # 4. Cầu nối tri nhận Camera AI + Điều khiển Waveshare Pan-Tilt HAT (PCA9685 @ I2C1 0x40)
-        #    MG90S (CH0) xoay ngang ±85° (slew 90°/s); SG90 (CH1) khóa cứng +15°.
+        #    MG90S (CH0) xoay ngang ±85° (slew 90°/s); SG90 (CH1) khóa cứng +10°.
         Node(
             package='usv_navigation',
             executable='camera_pan_bridge',
@@ -184,7 +184,7 @@ def generate_launch_description() -> LaunchDescription:
                     'pca9685_address': 0x40,
                     'pca9685_pan_channel': 0,
                     'pca9685_tilt_channel': 1,
-                    'pca9685_tilt_fixed_deg': 15.0,
+                    'pca9685_tilt_fixed_deg': 10.0,
                     'max_pan_speed_rad_s': 1.5708,
                     'enable_ibvs': True,
                     'ibvs_kp_rad_s': 0.65,

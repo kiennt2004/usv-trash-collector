@@ -182,7 +182,7 @@ def _check_pca9685() -> Tuple[bool, str]:
 
     d = Pca9685PanTiltDriver(
         i2c_bus=1, address=0x40, pan_channel=0, tilt_channel=1,
-        max_speed_rad_s=math.radians(40.0), tilt_fixed_deg=10.0,
+        max_speed_rad_s=math.radians(40.0), tilt_fixed_deg=5.0,
     )
     if d.dry_run:
         d.close()
@@ -195,7 +195,7 @@ def _check_pca9685() -> Tuple[bool, str]:
             while time.monotonic() - t0 < 1.0:
                 d.step(0.02)
                 time.sleep(0.02)
-        return True, "I2C1 0x40 @ 50Hz OK: quet S0 (-20->+20->0 deg), giu S1=+10 deg, da nha xung PWM"
+        return True, "I2C1 0x40 @ 50Hz OK: quet S0 (-20->+20->0 deg), giu S1=+5 deg, da nha xung PWM"
     finally:
         d.close()
         # Nha hoan toan PWM ca 2 kenh de servo khong re khi ket thuc
